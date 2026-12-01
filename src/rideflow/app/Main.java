@@ -3,8 +3,10 @@ package rideflow.app;
 import java.util.Scanner;
 
 /**
- * 成员 2 正式代码：程序主入口
- * 在 IntelliJ IDEA 里点击左侧绿色三角形即可启动完整系统。
+ * MEMBER 2 — application entry point.
+ *
+ * <p>Bootstraps {@link AppContext#withDemoData()} and starts the interactive
+ * {@link ConsoleMenu}.</p>
  */
 public final class Main {
     public static void main(String[] args) {

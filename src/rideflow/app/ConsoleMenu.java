@@ -1,6 +1,7 @@
 package rideflow.app;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
 import rideflow.booking.Ride;
@@ -22,14 +23,16 @@ import rideflow.model.VehicleCategory;
 import rideflow.model.XLVehicle;
 
 /**
- * 成员 2 正式代码：控制台交互菜单
- * 统一通过 SimulationEngine 执行下单、取消、推进时间和上下线操作，确保全系统状态同步。
+ * MEMBER 2 — interactive command-line interface for RideFlow.
+ *
+ * <p>Routes booking submissions, cancellations, time advancement, and driver
+ * availability changes through {@code SimulationEngine} so all modules remain
+ * synchronized. Uses safe line-based parsing to prevent input crashes.</p>
  */
 public final class ConsoleMenu {
     private final AppContext app;
     private final Scanner in;
 
-    // 保留共享的演示卡和演示钱包，方便连续演示余额消耗与失败重试场景
     private final CardPayment demoCard = CardPayment.demoCard();
     private final WalletPayment demoWallet = WalletPayment.demoWallet();
 
@@ -41,12 +44,12 @@ public final class ConsoleMenu {
     public void start() {
         boolean running = true;
         System.out.println("=================================================");
-        System.out.println("         RideFlow 网约车调度仿真系统 (CLI)        ");
+        System.out.println("      RideFlow Ride-Sharing Simulation (CLI)     ");
         System.out.println("=================================================");
 
         while (running) {
             printMenu();
-            int choice = readInt("请输入功能编号 (0-9): ");
+            int choice = readInt("Select an option (0-10): ");
             try {
                 switch (choice) {
                     case 1 -> handleRequestRide();
@@ -58,55 +61,57 @@ public final class ConsoleMenu {
                     case 7 -> handleToggleDriverOnline();
                     case 8 -> handleSwitchStrategies();
                     case 9 -> handleViewAnalyticsAndStatus();
+                    case 10 -> handlePaymentMaintenance();
                     case 0 -> {
                         running = false;
-                        System.out.println("系统已安全退出！");
+                        System.out.println("Exiting RideFlow. Goodbye!");
                     }
-                    default -> System.out.println("无效选项，请输入 0 到 9 之间的数字。");
+                    default -> System.out.println("Invalid option. Please enter a number from 0 to 10.");
                 }
             } catch (Exception e) {
-                System.out.println("[操作失败] " + e.getMessage());
+                System.out.println("[Action Rejected] " + e.getMessage());
             }
             System.out.println();
         }
     }
 
     private void printMenu() {
-        System.out.println("当前仿真时间: " + app.simulation.timeLabel()
-                + " (第 " + app.simulation.now() + " 分钟)");
+        System.out.println("Simulation Time: " + app.simulation.timeLabel()
+                + " (t = " + app.simulation.now() + " min)");
         System.out.println("-------------------------------------------------");
-        System.out.println("1. 发起新叫车请求 (Request Ride)");
-        System.out.println("2. 查看所有订单 (List All Rides)");
-        System.out.println("3. 查询单个订单详情 (Find Ride)");
-        System.out.println("4. 取消订单 (Cancel Ride)");
-        System.out.println("5. 推进仿真时间 (Advance Time)");
-        System.out.println("6. 注册新乘客 / 注册新司机 (Register User/Driver)");
-        System.out.println("7. 切换司机上下线状态 (Set Driver Online/Offline)");
-        System.out.println("8. 切换派单或计价策略 (Switch Matching/Pricing)");
-        System.out.println("9. 查看运营统计报告与车队状态 (Analytics & Fleet)");
-        System.out.println("0. 退出系统 (Exit)");
+        System.out.println(" 1. Request a New Ride");
+        System.out.println(" 2. List All Rides");
+        System.out.println(" 3. Find Ride Details & Timestamps");
+        System.out.println(" 4. Cancel a Ride");
+        System.out.println(" 5. Advance Simulation Time");
+        System.out.println(" 6. Register Passenger or Driver");
+        System.out.println(" 7. Set Driver Online / Offline");
+        System.out.println(" 8. Switch Matching or Pricing Strategy");
+        System.out.println(" 9. View Operational Analytics & Fleet Status");
+        System.out.println("10. View Payment Errors / Top Up Demo Wallet");
+        System.out.println(" 0. Exit");
         System.out.println("-------------------------------------------------");
     }
 
     private void handleRequestRide() {
-        System.out.println("--- 发起新叫车请求 ---");
-        String passengerId = readNonEmpty("请输入乘客 ID (演示已有 P001/P002/P003): ");
+        System.out.println("--- Request a New Ride ---");
+        String passengerId = readNonEmpty("Passenger ID (demo: P001, P002, P003): ");
         Passenger passenger;
         if (app.users.findUser(passengerId).isPresent()) {
             passenger = app.users.getPassenger(passengerId);
-            System.out.println("已找到已注册乘客: " + passenger.getId() + " (" + passenger.getName() + ")");
+            System.out.println("Using registered passenger: " + passenger.getId() + " (" + passenger.getName() + ")");
         } else {
-            String name = readNonEmpty("该乘客尚未注册，请输入姓名自动注册: ");
+            String name = readNonEmpty("Passenger not found. Enter name to register: ");
             passenger = new Passenger(passengerId, name);
             app.users.registerPassenger(passenger);
-            System.out.println("新乘客注册成功: " + passenger.getId());
+            System.out.println("Registered new passenger: " + passenger.getId());
         }
 
-        double pickupX = readDouble("上车点 X 坐标 (km): ");
-        double pickupY = readDouble("上车点 Y 坐标 (km): ");
-        double destX = readDouble("目的地 X 坐标 (km): ");
-        double destY = readDouble("目的地 Y 坐标 (km): ");
-        int partySize = readInt("乘车人数 (1-6，5-6人需选XL): ");
+        double pickupX = readDouble("Pickup X coordinate (km): ");
+        double pickupY = readDouble("Pickup Y coordinate (km): ");
+        double destX = readDouble("Destination X coordinate (km): ");
+        double destY = readDouble("Destination Y coordinate (km): ");
+        int partySize = readInt("Party size (1-6; 5-6 requires XL): ");
         VehicleCategory category = readCategory();
         PaymentMethod method = readPaymentMethod();
 
@@ -118,15 +123,15 @@ public final class ConsoleMenu {
                 category,
                 method
         );
-        System.out.println("叫车请求已提交！当前状态：");
+        System.out.println("Ride submitted successfully:");
         System.out.println(ride);
     }
 
     private void handleListRides() {
-        System.out.println("--- 当前所有订单 ---");
+        System.out.println("--- All Rides ---");
         List<Ride> all = app.rides.listRides();
         if (all.isEmpty()) {
-            System.out.println("暂无任何订单记录。");
+            System.out.println("No rides have been booked yet.");
             return;
         }
         for (Ride r : all) {
@@ -135,43 +140,43 @@ public final class ConsoleMenu {
     }
 
     private void handleFindRide() {
-        String rideId = readNonEmpty("请输入订单编号 (如 R001): ");
+        String rideId = readNonEmpty("Enter Ride ID (e.g., R001): ");
         Ride ride = app.rides.getRide(rideId);
         System.out.println(ride);
-        System.out.printf("时间戳 -> 下单:%d | 派单:%d | 接驾:%d | 完成:%d | 取消:%d%n",
+        System.out.printf("Timestamps -> requested:%d | assigned:%d | pickup:%d | completed:%d | cancelled:%d%n",
                 ride.getRequestedAt(), ride.getAssignedAt(),
                 ride.getPickupAt(), ride.getCompletedAt(), ride.getCancelledAt());
     }
 
     private void handleCancelRide() {
-        String rideId = readNonEmpty("请输入要取消的订单编号 (如 R001): ");
+        String rideId = readNonEmpty("Enter Ride ID to cancel (e.g., R001): ");
         Ride cancelled = app.simulation.cancelRide(rideId);
-        System.out.println("订单已取消：" + cancelled);
+        System.out.println("Ride cancelled: " + cancelled);
     }
 
     private void handleAdvanceTime() {
-        int minutes = readInt("请输入要推进的分钟数 (例如 1 或 5): ");
+        int minutes = readInt("Minutes to advance (e.g., 1 or 5): ");
         app.simulation.advanceMinutes(minutes);
-        System.out.println("仿真时间已推进至: " + app.simulation.timeLabel()
-                + " (第 " + app.simulation.now() + " 分钟)");
+        System.out.println("Clock advanced to " + app.simulation.timeLabel()
+                + " (t = " + app.simulation.now() + " min).");
         handleListRides();
     }
 
     private void handleRegisterUserOrDriver() {
-        System.out.println("1. 注册新乘客   2. 注册新司机");
-        int sub = readInt("请选择 (1-2): ");
+        System.out.println("1. Register Passenger   2. Register Driver");
+        int sub = readInt("Choose (1-2): ");
         if (sub == 1) {
-            String id = readNonEmpty("新乘客 ID (如 P004): ");
-            String name = readNonEmpty("乘客姓名: ");
+            String id = readNonEmpty("New Passenger ID (e.g., P004): ");
+            String name = readNonEmpty("Passenger Name: ");
             app.users.registerPassenger(new Passenger(id, name));
-            System.out.println("乘客注册成功: " + id);
+            System.out.println("Passenger registered: " + id);
         } else if (sub == 2) {
-            String id = readNonEmpty("新司机 ID (如 D005): ");
-            String name = readNonEmpty("司机姓名: ");
-            String plate = readNonEmpty("车牌号 (如 SGD-4001): ");
+            String id = readNonEmpty("New Driver ID (e.g., D005): ");
+            String name = readNonEmpty("Driver Name: ");
+            String plate = readNonEmpty("Vehicle Plate (e.g., SGD-4001): ");
             VehicleCategory category = readCategory();
-            double x = readDouble("初始位置 X 坐标: ");
-            double y = readDouble("初始位置 Y 坐标: ");
+            double x = readDouble("Initial X coordinate (km): ");
+            double y = readDouble("Initial Y coordinate (km): ");
 
             Vehicle vehicle = switch (category) {
                 case ECONOMY -> new EconomyVehicle(plate);
@@ -179,67 +184,89 @@ public final class ConsoleMenu {
                 case XL -> new XLVehicle(plate);
             };
             app.fleet.registerDriver(new Driver(id, name, vehicle, new Location(x, y)));
-            app.simulation.setDriverOnline(id, true); // 注册后默认上线并触发等待队列重试
-            System.out.println("司机注册并上线成功: " + id);
+            app.simulation.setDriverOnline(id, true);
+            System.out.println("Driver registered and brought ONLINE: " + id);
         } else {
-            System.out.println("无效选项。");
+            System.out.println("Invalid selection.");
         }
     }
 
     private void handleToggleDriverOnline() {
-        String driverId = readNonEmpty("请输入司机 ID (如 D001): ");
-        System.out.println("1. 上线 (AVAILABLE)   2. 下线 (OFFLINE)");
-        int action = readInt("请选择 (1-2): ");
+        String driverId = readNonEmpty("Enter Driver ID (e.g., D001): ");
+        System.out.println("1. Set ONLINE (AVAILABLE)   2. Set OFFLINE");
+        int action = readInt("Choose (1-2): ");
         if (action == 1) {
             app.simulation.setDriverOnline(driverId, true);
-            System.out.println("司机 " + driverId + " 已上线。");
+            System.out.println("Driver " + driverId + " is now ONLINE.");
         } else if (action == 2) {
             app.simulation.setDriverOnline(driverId, false);
-            System.out.println("司机 " + driverId + " 已下线。");
+            System.out.println("Driver " + driverId + " is now OFFLINE.");
         } else {
-            System.out.println("无效选项。");
+            System.out.println("Invalid selection.");
         }
     }
 
     private void handleSwitchStrategies() {
-        System.out.println("1. 派单策略 -> 最近司机 (NearestDriverStrategy)");
-        System.out.println("2. 派单策略 -> 负载均衡 (BalancedMatchingStrategy)");
-        System.out.println("3. 计价策略 -> 标准计价 (StandardPricing)");
-        System.out.println("4. 计价策略 -> 供需动态加价 (SurgePricing)");
-        int opt = readInt("请选择 (1-4): ");
+        System.out.println("1. Matching -> NearestDriverStrategy");
+        System.out.println("2. Matching -> BalancedMatchingStrategy");
+        System.out.println("3. Pricing  -> StandardPricing");
+        System.out.println("4. Pricing  -> SurgePricing");
+        int opt = readInt("Choose (1-4): ");
         switch (opt) {
             case 1 -> {
                 app.dispatch.setStrategy(new NearestDriverStrategy());
-                System.out.println("已切换为：最近司机匹配策略。");
+                System.out.println("Matching strategy set to NearestDriverStrategy.");
             }
             case 2 -> {
                 app.dispatch.setStrategy(new BalancedMatchingStrategy());
-                System.out.println("已切换为：负载均衡匹配策略。");
+                System.out.println("Matching strategy set to BalancedMatchingStrategy.");
             }
             case 3 -> {
                 app.pricing.setStrategy(new StandardPricing());
-                System.out.println("已切换为：标准计价策略。");
+                System.out.println("Pricing strategy set to StandardPricing.");
             }
             case 4 -> {
                 app.pricing.setStrategy(new SurgePricing());
-                System.out.println("已切换为：供需动态加价策略。");
+                System.out.println("Pricing strategy set to SurgePricing.");
             }
-            default -> System.out.println("无效选项。");
+            default -> System.out.println("Invalid selection.");
         }
     }
 
     private void handleViewAnalyticsAndStatus() {
         System.out.println(app.analytics.summary(app.simulation.now()));
-        System.out.println("--- 当前车队司机状态 ---");
+        System.out.println("--- Registered Passengers ---");
+        for (Passenger p : app.users.listPassengers()) {
+            System.out.printf("  %s (%s)%n", p.getId(), p.getName());
+        }
+        System.out.println("--- Fleet Status ---");
         for (Driver d : app.fleet.listDrivers()) {
-            System.out.printf("司机[%s - %s] | 车型:%s | 状态:%s | 位置:%s | 完成单:%d | 收入:$%.2f%n",
+            System.out.printf("  %s (%s) | %s | %s | loc=%s | completed=%d | earnings=$%.2f%n",
                     d.getId(), d.getName(), d.getVehicle().getCategory(),
                     d.getStatus(), d.getLocation(), d.getCompletedRides(), d.getEarnings());
         }
-        System.out.println("当前等待队列: " + app.dispatch.getWaitingRideIds());
+        System.out.println("Waiting Queue: " + app.dispatch.getWaitingRideIds());
     }
 
-    // ================= 输入防错工具方法 =================
+    private void handlePaymentMaintenance() {
+        System.out.printf("Demo Wallet Balance: $%.2f%n", demoWallet.getBalance());
+        Map<String, String> errors = app.simulation.getPaymentErrors();
+        if (errors.isEmpty()) {
+            System.out.println("Pending payment exceptions: None");
+        } else {
+            System.out.println("Pending payment exceptions: " + errors);
+        }
+        System.out.println("1. Retry Pending Payments   2. Top Up Demo Wallet   0. Back");
+        int opt = readInt("Choose (0-2): ");
+        if (opt == 1) {
+            app.simulation.retryPendingPayments();
+            System.out.println("Retry executed. Remaining errors: " + app.simulation.getPaymentErrors().size());
+        } else if (opt == 2) {
+            double amount = readDouble("Top-up amount ($): ");
+            demoWallet.topUp(amount);
+            System.out.printf("Wallet topped up. New balance: $%.2f%n", demoWallet.getBalance());
+        }
+    }
 
     private int readInt(String prompt) {
         while (true) {
@@ -247,7 +274,7 @@ public final class ConsoleMenu {
             try {
                 return Integer.parseInt(in.nextLine().trim());
             } catch (NumberFormatException e) {
-                System.out.println("输入格式不对，请输入有效整数！");
+                System.out.println("Invalid integer. Please try again.");
             }
         }
     }
@@ -258,7 +285,7 @@ public final class ConsoleMenu {
             try {
                 return Double.parseDouble(in.nextLine().trim());
             } catch (NumberFormatException e) {
-                System.out.println("输入格式不对，请输入有效数字（如 2.5）！");
+                System.out.println("Invalid number. Please try again (e.g., 2.5).");
             }
         }
     }
@@ -268,33 +295,33 @@ public final class ConsoleMenu {
             System.out.print(prompt);
             String s = in.nextLine().trim();
             if (!s.isEmpty()) return s;
-            System.out.println("输入不能为空，请重新输入！");
+            System.out.println("Input cannot be blank. Please try again.");
         }
     }
 
     private VehicleCategory readCategory() {
         while (true) {
-            System.out.println("请选择车型: 1. ECONOMY(4座)  2. PREMIUM(4座)  3. XL(6座)");
-            int c = readInt("请输入车型编号 (1-3): ");
+            System.out.println("Vehicle Category: 1. ECONOMY (max 4)  2. PREMIUM (max 4)  3. XL (max 6)");
+            int c = readInt("Choose category (1-3): ");
             switch (c) {
                 case 1 -> { return VehicleCategory.ECONOMY; }
                 case 2 -> { return VehicleCategory.PREMIUM; }
                 case 3 -> { return VehicleCategory.XL; }
-                default -> System.out.println("只能输入 1、2 或 3！");
+                default -> System.out.println("Please enter 1, 2, or 3.");
             }
         }
     }
 
     private PaymentMethod readPaymentMethod() {
         while (true) {
-            System.out.printf("请选择支付方式: 1. 现金(Cash)  2. 演示银行卡(Card)  3. 演示钱包(Wallet 余额$%.2f)%n",
+            System.out.printf("Payment Method: 1. Cash  2. Demo Card  3. Demo Wallet ($%.2f)%n",
                     demoWallet.getBalance());
-            int c = readInt("请输入编号 (1-3): ");
+            int c = readInt("Choose payment method (1-3): ");
             switch (c) {
                 case 1 -> { return new CashPayment(); }
                 case 2 -> { return demoCard; }
                 case 3 -> { return demoWallet; }
-                default -> System.out.println("只能输入 1、2 或 3！");
+                default -> System.out.println("Please enter 1, 2, or 3.");
             }
         }
     }
