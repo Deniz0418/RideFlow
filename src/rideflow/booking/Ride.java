@@ -5,8 +5,12 @@ import java.util.Objects;
 import rideflow.model.Driver;
 
 /**
- * 成员 2 正式代码：订单实体类
- * 负责维护订单生命周期状态、严格拦截非法状态切换，并记录 5 个关键时间戳供成员 4 统计分析。
+ * MEMBER 2 — ride booking entity owning lifecycle state and event timestamps.
+ *
+ * <p>Enforces legal state transitions and monotonic simulated timestamps
+ * ({@code requestedAt}, {@code assignedAt}, {@code pickupAt},
+ * {@code completedAt}, {@code cancelledAt}), using {@code -1} for events that
+ * have not occurred.</p>
  */
 public final class Ride {
     private final String id;
@@ -15,7 +19,6 @@ public final class Ride {
     private Driver driver;
     private double quotedFare;
 
-    // 5 个关键事件时间戳（单位：模拟分钟数；未发生一律为 -1）
     private final int requestedAt;
     private int assignedAt = -1;
     private int pickupAt = -1;
@@ -24,10 +27,10 @@ public final class Ride {
 
     public Ride(String id, RideRequest request, int minute) {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("订单编号不能为空");
+            throw new IllegalArgumentException("Ride ID must not be blank");
         }
         if (minute < 0) {
-            throw new IllegalArgumentException("创建时间不能为负数: " + minute);
+            throw new IllegalArgumentException("Requested minute cannot be negative: " + minute);
         }
         this.id = id.strip();
         this.request = Objects.requireNonNull(request, "RideRequest must not be null");
@@ -48,19 +51,18 @@ public final class Ride {
     public int getCompletedAt() { return completedAt; }
     public int getCancelledAt() { return cancelledAt; }
 
-    /**
-     * REQUESTED / QUEUED -> QUEUED（无可用司机时进入排队）
-     */
+    /** Transitions REQUESTED or QUEUED -> QUEUED, rejecting backwards timestamps. */
     void queue(int minute) {
         requireNonBackwards(minute, requestedAt, "queue");
         if (status != RideStatus.REQUESTED && status != RideStatus.QUEUED) {
-            throw new IllegalStateException("当前状态无法进入等待队列: " + status);
+            throw new IllegalStateException("Cannot queue ride from status: " + status);
         }
         this.status = RideStatus.QUEUED;
     }
 
     /**
-     * 兼容成员 3 DispatchService 直接调用 ride.setStatus(...) 的写法
+     * Compatibility bridge for DispatchService status updates while still
+     * guarding against illegal transitions.
      */
     public void setStatus(RideStatus nextStatus) {
         Objects.requireNonNull(nextStatus, "Status must not be null");
@@ -71,21 +73,20 @@ public final class Ride {
                 || status == RideStatus.ASSIGNED || status == RideStatus.EN_ROUTE)) {
             this.status = RideStatus.CANCELLED;
         } else if (nextStatus != this.status) {
-            throw new IllegalStateException("不允许直接将订单从 " + status + " 修改为 " + nextStatus);
+            throw new IllegalStateException(
+                    "Illegal direct status transition from " + status + " to " + nextStatus);
         }
     }
 
-    /**
-     * REQUESTED / QUEUED -> ASSIGNED（分配司机与报价车费）
-     */
+    /** Transitions REQUESTED or QUEUED -> ASSIGNED and records driver, fare, and minute. */
     public void assign(Driver driver, double fare, int minute) {
         Objects.requireNonNull(driver, "Driver must not be null");
         if (!Double.isFinite(fare) || fare < 0) {
-            throw new IllegalArgumentException("报价车费必须为非负有效数字: " + fare);
+            throw new IllegalArgumentException("Quoted fare must be finite and non-negative: " + fare);
         }
         requireNonBackwards(minute, requestedAt, "assign");
         if (status != RideStatus.REQUESTED && status != RideStatus.QUEUED) {
-            throw new IllegalStateException("只有 REQUESTED 或 QUEUED 订单可以派单，当前: " + status);
+            throw new IllegalStateException("Cannot assign driver from status: " + status);
         }
         this.driver = driver;
         this.quotedFare = fare;
@@ -93,43 +94,38 @@ public final class Ride {
         this.status = RideStatus.ASSIGNED;
     }
 
-    /**
-     * ASSIGNED -> EN_ROUTE（司机开始前往接驾点）
-     */
+    /** Transitions ASSIGNED -> EN_ROUTE once SimulationEngine begins pickup travel. */
     void markEnRoute(int minute) {
         requireNonBackwards(minute, assignedAt, "markEnRoute");
         if (status != RideStatus.ASSIGNED) {
-            throw new IllegalStateException("只有 ASSIGNED 订单可以切换为 EN_ROUTE，当前: " + status);
+            throw new IllegalStateException("Cannot mark EN_ROUTE from status: " + status);
         }
         this.status = RideStatus.EN_ROUTE;
     }
 
-    /**
-     * EN_ROUTE -> IN_PROGRESS（接到乘客，正式开始行程）
-     */
+    /** Transitions EN_ROUTE -> IN_PROGRESS and records the passenger pickup minute. */
     public void startTrip(int minute) {
         requireNonBackwards(minute, assignedAt, "startTrip");
         if (status != RideStatus.EN_ROUTE) {
-            throw new IllegalStateException("只有 EN_ROUTE 订单可以开始行程，当前: " + status);
+            throw new IllegalStateException("Cannot start trip from status: " + status);
         }
         this.pickupAt = minute;
         this.status = RideStatus.IN_PROGRESS;
     }
 
-    /**
-     * IN_PROGRESS -> COMPLETED（到达目的地，完成行程）
-     */
+    /** Transitions IN_PROGRESS -> COMPLETED and records the completion minute. */
     public void complete(int minute) {
         requireNonBackwards(minute, pickupAt, "complete");
         if (status != RideStatus.IN_PROGRESS) {
-            throw new IllegalStateException("只有 IN_PROGRESS 订单可以完成，当前: " + status);
+            throw new IllegalStateException("Cannot complete ride from status: " + status);
         }
         this.completedAt = minute;
         this.status = RideStatus.COMPLETED;
     }
 
     /**
-     * 取消订单：严格按规则，仅允许在接驾前取消（IN_PROGRESS 及终态禁止取消）
+     * Cancels the ride if and only if pickup has not occurred yet
+     * ({@code REQUESTED}, {@code QUEUED}, {@code ASSIGNED}, or {@code EN_ROUTE}).
      */
     public void cancel(int minute) {
         int baseline = Math.max(requestedAt, assignedAt);
@@ -138,7 +134,7 @@ public final class Ride {
                 && status != RideStatus.QUEUED
                 && status != RideStatus.ASSIGNED
                 && status != RideStatus.EN_ROUTE) {
-            throw new IllegalStateException("行程已开始或已结束，无法取消，当前状态: " + status);
+            throw new IllegalStateException("Cannot cancel ride from status: " + status);
         }
         this.cancelledAt = minute;
         this.status = RideStatus.CANCELLED;
@@ -147,15 +143,15 @@ public final class Ride {
     private void requireNonBackwards(int minute, int minAllowed, String action) {
         if (minute < 0 || minute < minAllowed) {
             throw new IllegalArgumentException(
-                    action + " 时间不能早于上一事件时间（传入=" + minute + "，要求>=" + minAllowed + "）");
+                    "Invalid minute for " + action + ": " + minute + " (expected >= " + minAllowed + ")");
         }
     }
 
     @Override
     public String toString() {
-        String driverInfo = (driver == null) ? "未分配" : driver.getId() + "(" + driver.getName() + ")";
+        String driverInfo = (driver == null) ? "Unassigned" : driver.getId() + " (" + driver.getName() + ")";
         return String.format(Locale.ROOT,
-                "订单[%s] | 状态: %-11s | 乘客: %s | 司机: %s | 车型: %s(%d人) | 距离: %.2fkm | 车费: $%.2f",
+                "Ride[%s] | Status: %-11s | Passenger: %s | Driver: %s | %s (%d pax) | %.2f km | Fare: $%.2f",
                 id,
                 status,
                 request.getPassenger().getId(),

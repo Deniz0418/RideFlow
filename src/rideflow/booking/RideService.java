@@ -11,9 +11,12 @@ import rideflow.model.Passenger;
 import rideflow.model.VehicleCategory;
 
 /**
- * 成员 2 正式代码：订单管理服务
- * 负责订单存储、ID 生成、乘客活跃订单冲突校验以及状态流转入口。
- * 注意：释放司机、重试排队、扣款均由成员 1 的 SimulationEngine 统一触发，这里绝不重复操作。
+ * MEMBER 2 — central booking repository and lifecycle coordinator.
+ *
+ * <p>Owns ride storage, sequential ID generation, passenger active-ride
+ * conflict enforcement, and guarded state transitions. External side effects
+ * (driver release, waiting queue retry, payment processing) are orchestrated
+ * by {@code SimulationEngine} to avoid duplicate processing.</p>
  */
 public final class RideService {
     private final UserDirectory users;
@@ -24,66 +27,58 @@ public final class RideService {
         this.users = Objects.requireNonNull(users, "UserDirectory must not be null");
     }
 
-    /**
-     * 兼容成员 3 独立测试类 DispatchModule 的无参构造调用
-     */
+    /** No-arg constructor retained for standalone unit tests without a shared directory. */
     public RideService() {
         this.users = null;
     }
 
     /**
-     * 创建并保存新订单：校验乘客已注册、人数车型合法、且该乘客当前没有其他活跃订单
+     * Validates the passenger, party/category rules, and active-ride conflict
+     * constraint, then creates and stores a new {@link RideStatus#REQUESTED} ride.
      */
     public Ride requestRide(Passenger passenger, Location pickup, Location destination,
                             int partySize, VehicleCategory category, int minute) {
         Objects.requireNonNull(passenger, "Passenger must not be null");
         if (minute < 0) {
-            throw new IllegalArgumentException("下单时间不能为负数: " + minute);
+            throw new IllegalArgumentException("Requested minute cannot be negative: " + minute);
         }
 
-        // 1. 若绑定了 UserDirectory，确认该乘客已正式注册
         if (users != null) {
             Passenger registered = users.getPassenger(passenger.getId());
             if (registered != passenger) {
-                throw new IllegalArgumentException("请使用已在 UserDirectory 注册的乘客对象: " + passenger.getId());
+                throw new IllegalArgumentException(
+                        "Passenger instance is not the registered account for ID: " + passenger.getId());
             }
         }
 
-        // 2. 同一乘客同时最多只能有 1 笔活跃订单
         boolean hasActive = rides.values().stream()
                 .anyMatch(r -> r.getRequest().getPassenger().getId().equals(passenger.getId())
                         && r.getStatus().isActive());
         if (hasActive) {
-            throw new IllegalStateException("乘客 " + passenger.getId() + " 当前已有进行中的订单，不能重复叫车");
+            throw new IllegalStateException(
+                    "Passenger " + passenger.getId() + " already has an active ride");
         }
 
-        // 3. 构造请求（内部校验起点、终点、人数 1-6 与 XL 车型规则）
         RideRequest request = new RideRequest(passenger, pickup, destination, partySize, category, minute);
-
-        // 4. 生成唯一订单号并保存
         String rideId = String.format("R%03d", nextRideSequence++);
         Ride ride = new Ride(rideId, request, minute);
         rides.put(rideId, ride);
         return ride;
     }
 
-    /**
-     * 按 ID 查找订单，找不到时抛出 IllegalArgumentException（符合接口契约）
-     */
+    /** Returns the ride for {@code id}, or throws {@link IllegalArgumentException} if unknown. */
     public Ride getRide(String id) {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("订单编号不能为空");
+            throw new IllegalArgumentException("Ride ID must not be blank");
         }
         Ride ride = rides.get(id.strip());
         if (ride == null) {
-            throw new IllegalArgumentException("找不到该订单编号: " + id);
+            throw new IllegalArgumentException("Unknown ride ID: " + id);
         }
         return ride;
     }
 
-    /**
-     * 返回所有订单的不可修改快照列表（按创建顺序排列）
-     */
+    /** Returns an unmodifiable snapshot of all rides in creation order. */
     public List<Ride> listRides() {
         return List.copyOf(rides.values());
     }
