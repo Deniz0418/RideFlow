@@ -1,111 +1,109 @@
 # RideFlow – Running Instructions
 
-## 1. Requirements
+## Requirements
 
-- Java Development Kit (JDK) 21 or later.
-- The supplied `RideFlow.jar` executable.
+- Java JDK 21 or later.
+- Apache Ant support in NetBeans.
 
-To check that Java is installed, open a terminal or command prompt and
-run:
+## Run RideFlow in NetBeans
 
-``` bash
-java -version
-```
+1.  Open the RideFlow project in NetBeans.
+2.  Wait for NetBeans to finish loading the project.
+3.  Right-click the **RideFlow** project.
+4.  Select **Run** to start the interactive application.
+5.  Use the numbered menu in the Output window to interact with
+    RideFlow.
+6.  Select `0` in the application menu to exit.
 
-The output should show Java version 21 or later.
+The application’s entry point is `rideflow.app.Main`.
 
-## 2. Run the Executable
+## Build the Executable JAR
 
-1.  Download `RideFlow.jar`.
-2.  Place it in a folder of your choice.
-3.  Open a terminal or command prompt in that folder.
-4.  Run:
+1.  In the NetBeans Projects panel, locate `build.xml`.
+2.  Right-click `build.xml`.
+3.  Select **Run Target**.
+4.  Choose the `jar` target.
+5.  After the build succeeds, find the generated executable at:
 
-``` bash
-java -jar RideFlow.jar
-```
+`dist/RideFlow.jar`
 
-The RideFlow command-line menu will appear. Follow the on-screen
-instructions and enter the number corresponding to the operation you
-want to perform.
+If you need to rebuild after changing the source code, run the `clean`
+target first and then run the `jar` target.
 
-## 3. Run on Windows
+## Run the Pre-scripted Demonstration
 
-1.  Open the folder containing `RideFlow.jar` in File Explorer.
-2.  Click the folder’s address bar, type `cmd`, and press Enter.
-3.  Run:
+RideFlow includes `DemoScriptRunner`, a separate program that
+automatically runs predefined scenarios. It demonstrates the application
+without requiring you to enter each action manually.
 
-``` bat
-java -jar RideFlow.jar
-```
+To run it in NetBeans:
 
-## 4. Run on macOS or Linux
+1.  Open `src/rideflow/app/DemoScriptRunner.java`.
+2.  Right-click inside the file.
+3.  Select **Run File** (or press `Shift + F6`).
+4.  Read the demonstration output in the NetBeans Output window.
 
-1.  Open Terminal.
-2.  Navigate to the folder containing the JAR. For example:
+The demonstration runs three scenarios:
 
-``` bash
-cd ~/Downloads
-```
+### Scenario 1 – Application setup and demo data
 
-3.  Run:
+- Creates the demonstration application context.
+- Checks that demonstration passengers and drivers are registered.
+- Checks that the demonstration drivers are online.
 
-``` bash
-java -jar RideFlow.jar
-```
+### Scenario 2 – Input validation and error recovery
 
-## 5. Using the Application
+- Tries invalid menu input and out-of-range menu selections.
+- Tries blank and unknown ride IDs.
+- Exercises error handling and a wallet top-up.
+- Checks that the application reports invalid actions and continues
+  running.
 
-RideFlow runs in the terminal and is controlled through its numbered
-menu.
+### Scenario 3 – End-to-end demonstration
 
-- Enter a menu number to select an operation.
-- Follow the prompts to enter passenger IDs, locations, vehicle
-  categories, and other requested information.
-- Use the simulation-time option to advance the virtual clock and
-  trigger scheduled pickup and journey-completion events.
-- Select the exit option when you have finished.
+- Displays initial analytics and fleet status.
+- Switches the matching strategy to balanced matching.
+- Switches the pricing strategy to surge pricing.
+- Registers an additional passenger.
+- Books an Economy ride and displays its timestamps.
+- Advances simulation time to complete the first ride.
+- Books an XL ride for five passengers using the demo wallet.
+- Displays the rides, final analytics, and driver earnings.
 
-The application uses demonstration data and simulated payments. No real
-ride, payment, map, or GPS service is contacted. Data is stored in
-memory and resets when the application is restarted.
+The scenarios use separate in-memory demonstration contexts. They do not
+change or save data in the normal application. The second ride is booked
+and included in the final listing; the script advances time to complete
+the first ride, not the second.
 
-## 6. Troubleshooting
+## Run the Executable JAR
 
-**‘java’ is not recognized or command not found**
+The generated file is `dist/RideFlow.jar`. If your operating system has
+Java associated with `.jar` files, you can open the JAR with Java by
+double-clicking it.
 
-Java is not installed or is not available on your system PATH. Install
-JDK 21 or later, then reopen the terminal and check with
-`java -version`.
+RideFlow is a console application. Depending on your operating system’s
+Java file association, double-clicking may not open a visible
+interactive console. For reliable interactive use, run the project from
+NetBeans as described above.
 
-**Unable to access jarfile RideFlow.jar**
+## Troubleshooting
 
-Make sure the terminal is in the same folder as `RideFlow.jar`, or run
-the command using the full path to the file.
+**NetBeans cannot find Java**
 
-**The window closes immediately**
+Configure NetBeans to use JDK 21 or later.
 
-Run the JAR from Command Prompt or Terminal using the command above.
-This keeps the console open so you can interact with the application and
-read its output.
+**The JAR is not generated**
 
-## 7. Optional: Build from Source
+Check that the `jar` target in `build.xml` completed successfully and
+that `dist/RideFlow.jar` exists.
 
-If you have the complete source project and Apache Ant installed, open a
-terminal in the project root directory and run:
+**The demonstration does not run**
 
-``` bash
-ant clean jar
-```
+Make sure the project has been built successfully, then open
+`DemoScriptRunner.java` and use **Run File**. Run it from the NetBeans
+project so that the Output window remains available.
 
-The executable will be generated at:
+**The application output is not visible after opening the JAR**
 
-``` text
-dist/RideFlow.jar
-```
-
-Run the generated executable with:
-
-``` bash
-java -jar dist/RideFlow.jar
-```
+RideFlow is a console application. Use **Run** on the project in
+NetBeans to interact with it through the Output window.
