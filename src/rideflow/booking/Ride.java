@@ -60,24 +60,6 @@ public final class Ride {
         this.status = RideStatus.QUEUED;
     }
 
-    /**
-     * Compatibility bridge for DispatchService status updates while still
-     * guarding against illegal transitions.
-     */
-    public void setStatus(RideStatus nextStatus) {
-        Objects.requireNonNull(nextStatus, "Status must not be null");
-        if (nextStatus == RideStatus.QUEUED && status == RideStatus.REQUESTED) {
-            this.status = RideStatus.QUEUED;
-        } else if (nextStatus == RideStatus.CANCELLED
-                && (status == RideStatus.REQUESTED || status == RideStatus.QUEUED
-                || status == RideStatus.ASSIGNED || status == RideStatus.EN_ROUTE)) {
-            this.status = RideStatus.CANCELLED;
-        } else if (nextStatus != this.status) {
-            throw new IllegalStateException(
-                    "Illegal direct status transition from " + status + " to " + nextStatus);
-        }
-    }
-
     /** Transitions REQUESTED or QUEUED -> ASSIGNED and records driver, fare, and minute. */
     public void assign(Driver driver, double fare, int minute) {
         Objects.requireNonNull(driver, "Driver must not be null");

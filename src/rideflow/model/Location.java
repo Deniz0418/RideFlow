@@ -25,16 +25,6 @@ public final class Location {
         return distance;
     }
 
-    /** Move at most distanceKm toward target, without overshooting it. */
-    public Location moveTowards(Location target, double distanceKm) {
-        if (!Double.isFinite(distanceKm) || distanceKm < 0)
-            throw new IllegalArgumentException("Movement distance must be finite and nonnegative");
-        double remaining = distanceTo(target);
-        if (remaining == 0 || distanceKm >= remaining) return target;
-        double fraction = distanceKm / remaining;
-        return new Location(x + (target.x - x) * fraction, y + (target.y - y) * fraction);
-    }
-
     @Override public boolean equals(Object other) {
         return other instanceof Location p && Double.compare(x, p.x) == 0
                 && Double.compare(y, p.y) == 0;

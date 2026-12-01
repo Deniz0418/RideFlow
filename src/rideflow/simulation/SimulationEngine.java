@@ -9,6 +9,7 @@ import rideflow.booking.RideService;
 import rideflow.booking.RideStatus;
 import rideflow.dispatch.DispatchService;
 import rideflow.finance.PaymentMethod;
+import rideflow.finance.PaymentResult;
 import rideflow.finance.PaymentService;
 import rideflow.fleet.FleetManager;
 import rideflow.model.Driver;
@@ -17,8 +18,9 @@ import rideflow.model.Passenger;
 import rideflow.model.VehicleCategory;
 
 /**
- * Coordinates services on one thread. Booking owns ride transitions, Fleet owns
- * reservations, Dispatch owns matching/queuing, Finance owns payment records.
+ * Coordinates booking, dispatch, fleet and finance on one simulation thread.
+ * Travel is event-based: drivers do not move continuously between minutes.
+ * Their locations update only when they reach a pickup or complete a journey.
  */
 public final class SimulationEngine {
     private final SimulationClock clock;
@@ -28,9 +30,15 @@ public final class SimulationEngine {
     private final DispatchService dispatch;
     private final PaymentService payments;
     private final PaymentMethod defaultPaymentMethod;
+
     private final Map<String, PaymentMethod> paymentMethods = new LinkedHashMap<>();
+    private final Map<String, Integer> pickupDueAt = new LinkedHashMap<>();
+    private final Map<String, Integer> completionDueAt = new LinkedHashMap<>();
     private final Map<String, Ride> pendingPayments = new LinkedHashMap<>();
+    private final Map<String, Ride> pendingCancellationFees = new LinkedHashMap<>();
     private final Map<String, String> paymentErrors = new LinkedHashMap<>();
+    private final java.util.Set<String> initialFareAttempted = new java.util.HashSet<>();
+    private final java.util.Set<String> initialCancellationAttempted = new java.util.HashSet<>();
 
     public SimulationEngine(SimulationClock clock, JourneySimulator journeys, FleetManager fleet,
             RideService rides, DispatchService dispatch, PaymentService payments,
@@ -56,10 +64,10 @@ public final class SimulationEngine {
     public Ride submitRide(Passenger passenger, Location pickup, Location destination,
             int partySize, VehicleCategory category, PaymentMethod paymentMethod) {
         Objects.requireNonNull(paymentMethod, "Payment method");
-        // Check both legs can be represented before creating any ride.
         journeys.travelMinutes(pickup, destination);
-        for (Driver driver : fleet.getEligibleDrivers(partySize, category))
+        for (Driver driver : fleet.getEligibleDrivers(partySize, category)) {
             journeys.travelMinutes(driver.getLocation(), pickup);
+        }
         Ride ride = rides.requestRide(passenger, pickup, destination, partySize, category, clock.now());
         paymentMethods.put(ride.getId(), paymentMethod);
         dispatch.dispatchRide(ride.getId(), clock.now());
@@ -67,104 +75,223 @@ public final class SimulationEngine {
         return ride;
     }
 
-    /** Advance every active ride by one minute before retrying the waiting queue. */
+    /** Advances the clock to scheduled pickup/completion events, with no intermediate driver movement. */
     public void advanceMinutes(int minutes) {
-        if (minutes < 0 || minutes > Integer.MAX_VALUE - clock.now())
+        if (minutes < 0 || minutes > Integer.MAX_VALUE - clock.now()) {
             throw new IllegalArgumentException("Invalid number of minutes");
+        }
+        int targetMinute = clock.now() + minutes;
         settleCurrentMinute();
-        for (int i = 0; i < minutes; i++) {
-            clock.tick();
-            for (Ride ride : rides.listRides()) {
-                if (ride.getStatus() == RideStatus.EN_ROUTE) {
-                    move(ride, ride.getRequest().getPickup());
-                    if (at(ride, ride.getRequest().getPickup())) {
-                        rides.startRide(ride.getId(), clock.now());
-                        // A zero-distance passenger journey completes at pickup.
-                        if (at(ride, ride.getRequest().getDestination())) finish(ride);
-                    }
-                } else if (ride.getStatus() == RideStatus.IN_PROGRESS) {
-                    move(ride, ride.getRequest().getDestination());
-                    if (at(ride, ride.getRequest().getDestination())) finish(ride);
-                }
-            }
+
+        while (true) {
+            Integer nextEvent = nextEventAtOrBefore(targetMinute);
+            if (nextEvent == null) break;
+            clock.advanceTo(nextEvent);
             settleCurrentMinute();
         }
+
+        clock.advanceTo(targetMinute);
+        settleCurrentMinute();
     }
 
+    /** Cancels before pickup, releases any reservation, and charges the configured pre-pickup fee. */
     public Ride cancelRide(String rideId) {
         Ride ride = rides.getRide(rideId);
-        // Booking validates cancellation before any queue or fleet changes.
+        boolean cancellationFeeDue = ride.getAssignedAt() >= 0 && ride.getPickupAt() < 0;
+
+        // Booking validates cancellation before the simulation changes queue/fleet state.
         rides.cancelRide(rideId, clock.now());
         dispatch.removeWaitingRide(rideId);
-        if (ride.getDriver() != null)
+        pickupDueAt.remove(rideId);
+        completionDueAt.remove(rideId);
+
+        if (ride.getDriver() != null) {
             fleet.releaseDriver(ride.getDriver().getId(), rideId, clock.now());
-        paymentMethods.remove(rideId);
+        }
+
+        if (cancellationFeeDue) {
+            pendingCancellationFees.put(rideId, ride);
+        } else {
+            paymentMethods.remove(rideId);
+        }
+
         settleCurrentMinute();
         return ride;
     }
 
-    /** Use this from the console so newly available drivers trigger queue retry. */
+    /** Sets a driver's online state and immediately retries the waiting queue. */
     public void setDriverOnline(String driverId, boolean online) {
         fleet.setDriverOnline(driverId, online, clock.now());
         settleCurrentMinute();
     }
 
-    /** Call after registering/relocating a driver through FleetManager. */
+    /** Call after registering or relocating a driver through FleetManager. */
     public void refreshDispatch() { settleCurrentMinute(); }
 
-    private void move(Ride ride, Location target) {
-        Driver driver = ride.getDriver();
-        fleet.moveDriver(driver.getId(), ride.getId(), journeys.moveOneMinute(driver.getLocation(), target));
+    /** Explicit retry action used by the console after a wallet top-up or payment-service recovery. */
+    public void retryPendingPayments() {
+        for (Ride ride : List.copyOf(pendingPayments.values())) {
+            String id = ride.getId();
+            PaymentMethod method = paymentMethods.getOrDefault(id, defaultPaymentMethod);
+            try {
+                PaymentResult previous = payments.getResults().get(id);
+                PaymentResult result = previous == null
+                        ? payments.processPayment(ride, method, clock.now())
+                        : payments.retryPayment(ride, method, clock.now());
+                if (result.success()) {
+                    pendingPayments.remove(id);
+                    paymentMethods.remove(id);
+                    paymentErrors.remove(id);
+                    initialFareAttempted.remove(id);
+                } else {
+                    paymentErrors.put(id, result.message());
+                }
+            } catch (RuntimeException exception) {
+                paymentErrors.put(id, exception.toString());
+            }
+        }
+
+        for (Ride ride : List.copyOf(pendingCancellationFees.values())) {
+            String id = ride.getId();
+            PaymentMethod method = paymentMethods.getOrDefault(id, defaultPaymentMethod);
+            try {
+                PaymentResult result = payments.retryCancellationFee(ride, method, clock.now());
+                if (result.success()) {
+                    pendingCancellationFees.remove(id);
+                    paymentMethods.remove(id);
+                    paymentErrors.remove(id);
+                    initialCancellationAttempted.remove(id);
+                } else {
+                    paymentErrors.put(id, result.message());
+                }
+            } catch (RuntimeException exception) {
+                paymentErrors.put(id, exception.toString());
+            }
+        }
     }
 
-    private boolean at(Ride ride, Location target) { return ride.getDriver().getLocation().equals(target); }
-
-    private void finish(Ride ride) {
-        rides.completeRide(ride.getId(), clock.now());
-        if (!fleet.completeAssignment(ride.getDriver().getId(), ride.getId(), clock.now()))
-            throw new IllegalStateException("Completed ride did not own its driver's reservation");
-        pendingPayments.putIfAbsent(ride.getId(), ride);
-    }
-
-    /**
-     * Immediate events do not consume another minute. The loop also drains a
-     * finite queue of zero-distance rides without delaying each by one tick.
-     */
+    /** Runs all events due at the current minute and drains any newly available dispatch work. */
     private void settleCurrentMinute() {
-        boolean assigned;
-        do {
+        while (true) {
+            boolean progressed = false;
+
+            // Drivers arrive at pickup in one event; there is no per-minute interpolation.
+            for (Ride ride : rides.listRides()) {
+                if (ride.getStatus() != RideStatus.EN_ROUTE) continue;
+                Integer due = pickupDueAt.get(ride.getId());
+                if (due == null || due > clock.now()) continue;
+
+                Driver driver = ride.getDriver();
+                fleet.moveDriver(driver.getId(), ride.getId(), ride.getRequest().getPickup());
+                pickupDueAt.remove(ride.getId());
+                rides.startRide(ride.getId(), clock.now());
+                int journeyMinutes = journeys.travelMinutes(
+                        ride.getRequest().getPickup(), ride.getRequest().getDestination());
+                completionDueAt.put(ride.getId(), Math.addExact(clock.now(), journeyMinutes));
+                progressed = true;
+            }
+
+            // The driver reaches the destination only when the completion event fires.
+            for (Ride ride : rides.listRides()) {
+                if (ride.getStatus() != RideStatus.IN_PROGRESS) continue;
+                Integer due = completionDueAt.get(ride.getId());
+                if (due == null || due > clock.now()) continue;
+
+                Driver driver = ride.getDriver();
+                fleet.moveDriver(driver.getId(), ride.getId(), ride.getRequest().getDestination());
+                completionDueAt.remove(ride.getId());
+                finish(ride);
+                progressed = true;
+            }
+
+            // Dispatch has reserved the driver; schedule the pickup-arrival event once.
             for (Ride ride : rides.listRides()) {
                 if (ride.getStatus() != RideStatus.ASSIGNED) continue;
                 Driver driver = ride.getDriver();
-                if (!ride.getId().equals(driver.getAssignedRideId()))
+                if (!ride.getId().equals(driver.getAssignedRideId())) {
                     throw new IllegalStateException("Assignment must reserve the driver first");
-                rides.markEnRoute(ride.getId(), clock.now());
-                if (at(ride, ride.getRequest().getPickup())) {
-                    rides.startRide(ride.getId(), clock.now());
-                    if (at(ride, ride.getRequest().getDestination())) finish(ride);
                 }
+                rides.markEnRoute(ride.getId(), clock.now());
+                int pickupMinutes = journeys.travelMinutes(driver.getLocation(), ride.getRequest().getPickup());
+                pickupDueAt.put(ride.getId(), Math.addExact(clock.now(), pickupMinutes));
+                progressed = true;
             }
+
+            // A completion may have freed a driver; retry the FIFO queue immediately.
             dispatch.retryWaitingQueue(clock.now());
-            assigned = rides.listRides().stream().anyMatch(r -> r.getStatus() == RideStatus.ASSIGNED);
-        } while (assigned);
-        retryPendingPayments();
+
+            boolean assignedWaitingForScheduling = rides.listRides().stream()
+                    .anyMatch(ride -> ride.getStatus() == RideStatus.ASSIGNED);
+            boolean eventDueNow = hasEventDueAtOrBefore(clock.now());
+            if (!progressed && !assignedWaitingForScheduling && !eventDueNow) break;
+        }
+
+        processInitialFarePayments();
+        processInitialCancellationFees();
     }
 
-    /**
-     * Exceptions are retained for retry; an ordinary failed PaymentResult is a
-     * recorded financial outcome. PaymentService must deduplicate by ride ID.
-     * Drivers have already been released before payment is attempted.
-     */
-    public void retryPendingPayments() {
+    private void finish(Ride ride) {
+        rides.completeRide(ride.getId(), clock.now());
+        if (!fleet.completeAssignment(ride.getDriver().getId(), ride.getId(), clock.now())) {
+            throw new IllegalStateException("Completed ride did not own its driver's reservation");
+        }
+        pendingPayments.putIfAbsent(ride.getId(), ride);
+    }
+
+    /** First attempt is automatic; a declined/exceptional result remains for an explicit retry. */
+    private void processInitialFarePayments() {
         for (Ride ride : List.copyOf(pendingPayments.values())) {
+            String id = ride.getId();
+            if (!initialFareAttempted.add(id)) continue;
+            PaymentMethod method = paymentMethods.getOrDefault(id, defaultPaymentMethod);
             try {
-                payments.processPayment(ride, paymentMethods.getOrDefault(ride.getId(), defaultPaymentMethod), clock.now());
-                pendingPayments.remove(ride.getId());
-                paymentMethods.remove(ride.getId());
-                paymentErrors.remove(ride.getId());
+                PaymentResult result = payments.processPayment(ride, method, clock.now());
+                if (result.success()) {
+                    pendingPayments.remove(id);
+                    paymentMethods.remove(id);
+                    paymentErrors.remove(id);
+                } else {
+                    paymentErrors.put(id, result.message());
+                }
             } catch (RuntimeException exception) {
-                paymentErrors.put(ride.getId(), exception.toString());
+                paymentErrors.put(id, exception.toString());
             }
         }
+    }
+
+    private void processInitialCancellationFees() {
+        for (Ride ride : List.copyOf(pendingCancellationFees.values())) {
+            String id = ride.getId();
+            if (!initialCancellationAttempted.add(id)) continue;
+            PaymentMethod method = paymentMethods.getOrDefault(id, defaultPaymentMethod);
+            try {
+                PaymentResult result = payments.chargeCancellationFee(ride, method, clock.now());
+                if (result.success()) {
+                    pendingCancellationFees.remove(id);
+                    paymentMethods.remove(id);
+                    paymentErrors.remove(id);
+                } else {
+                    paymentErrors.put(id, result.message());
+                }
+            } catch (RuntimeException exception) {
+                paymentErrors.put(id, exception.toString());
+            }
+        }
+    }
+
+    private Integer nextEventAtOrBefore(int targetMinute) {
+        Integer next = null;
+        for (int due : pickupDueAt.values()) {
+            if (due <= targetMinute && (next == null || due < next)) next = due;
+        }
+        for (int due : completionDueAt.values()) {
+            if (due <= targetMinute && (next == null || due < next)) next = due;
+        }
+        return next;
+    }
+
+    private boolean hasEventDueAtOrBefore(int minute) {
+        return pickupDueAt.values().stream().anyMatch(due -> due <= minute)
+                || completionDueAt.values().stream().anyMatch(due -> due <= minute);
     }
 }

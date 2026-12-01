@@ -42,8 +42,7 @@ public final class DemoScriptRunner {
      * service instances and brings all demo drivers online.
      */
     private static void runAppContextWiringSmokeCheck() {
-        System.out.println("
-[Scenario 1] AppContext Shared Wiring & Demo Data Check");
+        System.out.println("\n[Scenario 1] AppContext Shared Wiring & Demo Data Check");
         AppContext ctx = AppContext.withDemoData();
 
         int passengerCount = ctx.users.listPassengers().size();
@@ -70,12 +69,10 @@ public final class DemoScriptRunner {
      * crashing or terminating prematurely.
      */
     private static void runInputResilienceScript() {
-        System.out.println("
-[Scenario 2] ConsoleMenu Input Validation & Error Recovery");
+        System.out.println("\n[Scenario 2] ConsoleMenu Input Validation & Error Recovery");
         AppContext ctx = AppContext.withDemoData();
 
-        String scriptedInput = String.join("
-",
+        String scriptedInput = String.join("\n",
                 "abc",       // invalid non-integer menu input
                 "99",        // out-of-range menu option
                 "3",         // Find ride details
@@ -87,8 +84,7 @@ public final class DemoScriptRunner {
                 "2",         // Top up demo wallet
                 "25.50",     // Valid top-up amount
                 "0"          // Exit cleanly
-        ) + "
-";
+        ) + "\n";
 
         ConsoleMenu menu = new ConsoleMenu(ctx, new Scanner(new StringReader(scriptedInput)));
         menu.start();
@@ -102,12 +98,10 @@ public final class DemoScriptRunner {
      * prints final analytics.
      */
     private static void runFullOperationalScenario() {
-        System.out.println("
-[Scenario 3] End-to-End Scripted Booking & Analytics Walkthrough");
+        System.out.println("\n[Scenario 3] End-to-End Scripted Booking & Analytics Walkthrough");
         AppContext ctx = AppContext.withDemoData();
 
-        String scriptedInput = String.join("
-",
+        String scriptedInput = String.join("\n",
                 "9",         // View baseline analytics & fleet
                 "8",         // Switch strategy
                 "2",         // BalancedMatchingStrategy
@@ -138,8 +132,7 @@ public final class DemoScriptRunner {
                 "2",         // List all rides
                 "9",         // Final operational analytics & fleet earnings
                 "0"          // Exit
-        ) + "
-";
+        ) + "\n";
 
         ConsoleMenu menu = new ConsoleMenu(ctx, new Scanner(new StringReader(scriptedInput)));
         menu.start();

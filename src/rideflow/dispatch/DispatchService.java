@@ -11,57 +11,44 @@ import rideflow.finance.PricingService;
 import rideflow.fleet.FleetManager;
 import rideflow.model.Driver;
 
+/** Coordinates driver matching, reservations, fare quotation and the waiting queue. */
 public final class DispatchService {
 
     private final FleetManager fleet;
     private final RideService rides;
-    private final WaitingQueue waitingQueue;
+    private final WaitingQueue waitingQueue = new WaitingQueue();
 
     private MatchingStrategy strategy;
     private PricingService pricing;
+    private int totalDispatchedCount;
+    private long totalWaitMinutes;
 
-    // Performance metrics for algorithm comparisons
-    private int totalDispatchedCount = 0;
-    private long totalWaitMinutes = 0;
-
-    // Required 2-arg constructor matching leader's stub & AppContext
     public DispatchService(FleetManager fleet, RideService rides) {
         this(fleet, rides, new NearestDriverStrategy(), null);
     }
 
-    public DispatchService(FleetManager fleet, RideService rides, MatchingStrategy strategy, PricingService pricing) {
-        this.fleet = Objects.requireNonNull(fleet, "fleet must not be null");
-        this.rides = Objects.requireNonNull(rides, "rides must not be null");
-        this.strategy = (strategy != null) ? strategy : new NearestDriverStrategy();
+    public DispatchService(FleetManager fleet, RideService rides,
+            MatchingStrategy strategy, PricingService pricing) {
+        this.fleet = Objects.requireNonNull(fleet, "Fleet must not be null");
+        this.rides = Objects.requireNonNull(rides, "Ride service must not be null");
+        this.strategy = strategy == null ? new NearestDriverStrategy() : strategy;
         this.pricing = pricing;
-        this.waitingQueue = new WaitingQueue();
     }
 
     public void setStrategy(MatchingStrategy strategy) {
-        if (strategy != null) {
-            this.strategy = strategy;
-        }
+        this.strategy = Objects.requireNonNull(strategy, "Matching strategy must not be null");
     }
 
-    public MatchingStrategy getStrategy() {
-        return strategy;
-    }
+    public MatchingStrategy getStrategy() { return strategy; }
 
-    public void setPricingService(PricingService pricing) {
-        this.pricing = pricing;
-    }
+    public void setPricingService(PricingService pricing) { this.pricing = pricing; }
 
+    /** Attempts to assign one eligible driver, otherwise places the ride in FIFO waiting order. */
     public void dispatchRide(String id, int minute) {
-        if (id == null) {
-            return;
-        }
+        if (id == null || id.isBlank())
+            throw new IllegalArgumentException("Ride ID must not be blank");
 
         Ride ride = rides.getRide(id);
-        if (ride == null) {
-            waitingQueue.remove(id);
-            return;
-        }
-
         RideStatus status = ride.getStatus();
         if (status != RideStatus.REQUESTED && status != RideStatus.QUEUED) {
             waitingQueue.remove(id);
@@ -70,44 +57,40 @@ public final class DispatchService {
 
         RideRequest request = ride.getRequest();
         List<Driver> eligible = fleet.getEligibleDrivers(request);
-        Optional<Driver> chosenOpt = strategy.chooseDriver(request, eligible);
+        Optional<Driver> chosen = strategy.chooseDriver(request, eligible);
 
-        if (chosenOpt.isPresent()) {
-            Driver driver = chosenOpt.get();
-            boolean reserved = fleet.reserveDriver(driver.getId());
-
+        if (chosen.isPresent()) {
+            Driver driver = chosen.get();
+            boolean reserved = fleet.reserveDriver(driver.getId(), id, minute);
             if (reserved) {
                 try {
-                    double fare = (pricing != null)
-                            ? pricing.quote(request)
+                    double fare = pricing != null
+                            ? pricing.quote(request, eligible.size())
                             : calculateFallbackFare(request);
-
                     rides.assignDriver(id, driver, fare, minute);
                     waitingQueue.remove(id);
-
                     totalDispatchedCount++;
                     totalWaitMinutes += Math.max(0, minute - request.getRequestedMinute());
                     return;
-                } catch (RuntimeException ex) {
-                    // Roll back reservation if Booking assignment fails
-                    fleet.releaseDriver(driver.getId());
-                    throw ex;
+                } catch (RuntimeException exception) {
+                    // A failed booking assignment must not leave the driver reserved.
+                    fleet.releaseDriver(driver.getId(), id, minute);
+                    throw exception;
                 }
             }
         }
 
-        // Unmatched: ensure ride is marked QUEUED and added to FIFO waiting queue
         if (ride.getStatus() == RideStatus.REQUESTED) {
-            ride.setStatus(RideStatus.QUEUED);
+            rides.queueRide(id, minute);
         }
         waitingQueue.add(id);
     }
 
+    /** Retries queued rides in FIFO order whenever the simulation has a dispatch opportunity. */
     public void retryWaitingQueue(int minute) {
-        List<String> snapshot = waitingQueue.snapshot();
-        for (String id : snapshot) {
+        for (String id : waitingQueue.snapshot()) {
             Ride ride = rides.getRide(id);
-            if (ride == null || isTerminalOrActive(ride.getStatus())) {
+            if (ride.getStatus() != RideStatus.QUEUED) {
                 waitingQueue.remove(id);
                 continue;
             }
@@ -115,32 +98,16 @@ public final class DispatchService {
         }
     }
 
-    public void removeWaitingRide(String id) {
-        waitingQueue.remove(id);
-    }
-
-    public List<String> getWaitingRideIds() {
-        return waitingQueue.snapshot();
-    }
+    public void removeWaitingRide(String id) { waitingQueue.remove(id); }
+    public List<String> getWaitingRideIds() { return waitingQueue.snapshot(); }
 
     public double getAverageWaitMinutes() {
         return totalDispatchedCount == 0 ? 0.0 : (double) totalWaitMinutes / totalDispatchedCount;
     }
 
-    public int getTotalDispatchedCount() {
-        return totalDispatchedCount;
-    }
-
-    private boolean isTerminalOrActive(RideStatus status) {
-        return status == RideStatus.ASSIGNED
-                || status == RideStatus.EN_ROUTE
-                || status == RideStatus.IN_PROGRESS
-                || status == RideStatus.COMPLETED
-                || status == RideStatus.CANCELLED;
-    }
+    public int getTotalDispatchedCount() { return totalDispatchedCount; }
 
     private double calculateFallbackFare(RideRequest request) {
-        // Used only if PricingService has not yet been wired in
-        return 5.0 + (request.getTripDistanceKm() * 2.0);
+        return 5.0 + request.getTripDistanceKm() * 2.0;
     }
 }

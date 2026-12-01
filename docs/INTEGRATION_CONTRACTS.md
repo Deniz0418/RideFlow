@@ -1,44 +1,30 @@
-# Proposed shared Java contracts
+# RideFlow integration contracts
 
-**Current skeleton state:** All concrete teammate methods are now unimplemented TODO stubs. Void methods do nothing; methods with return values throw UnsupportedOperationException. Enums/interface/record declarations remain for type compatibility. Descriptions below state required future behaviour, not existing implementations.
+**Current state:** The source tree contains implemented code for all four members. This document records the interfaces and runtime rules used by the integrated application; it is not a declaration-only skeleton.
 
-These signatures let Member 1 compile against the supplied skeletons; they do not make the full application runnable. The master UML fixed class names and relationships but left many parameter/return types open. Review these types with the other members before combining independently written code. No method signature below is presented as already approved by the whole team.
+## Package ownership
 
-Use the **same object instances** for each registered driver, passenger, and shared service. Do not create a second copy of driver or ride state in Dispatch or Simulation.
+| Package | Owner | Responsibility |
+|---|---|---|
+| `rideflow.model` | Member 1 | Users, drivers, vehicles, locations and enums |
+| `rideflow.fleet` | Member 1 | Shared user directory and driver fleet |
+| `rideflow.simulation` | Member 1 | Simulated clock, travel-duration calculations and event coordination |
+| `rideflow.booking` | Member 2 | Ride requests, validation, ride records and lifecycle |
+| `rideflow.app` | Member 2 | Application wiring and console interface |
+| `rideflow.dispatch` | Member 3 | Driver matching, dispatch strategies and waiting queue |
+| `rideflow.finance` | Member 4 | Pricing, payments, transactions and analytics |
 
-## Package names
+## Shared object and service rules
 
-| Package | Owner |
-|---|---|
-| `rideflow.model` | Member 1: User, Passenger, Driver, vehicles, Location, enums |
-| `rideflow.fleet` | Member 1: UserDirectory, FleetManager |
-| `rideflow.simulation` | Member 1: clock, journey calculations, engine |
-| `rideflow.booking` | Member 2 |
-| `rideflow.app` | Member 2 |
-| `rideflow.dispatch` | Member 3 |
-| `rideflow.finance` | Member 4 |
+- Use the same registered `Passenger`, `Driver`, `Ride`, and service instances across modules. Do not create duplicate driver or ride state inside Dispatch or Simulation.
+- `AppContext` is the composition root. It creates one `UserDirectory`, `FleetManager`, `RideService`, `DispatchService`, `PricingService`, `PaymentService`, `SimulationClock`, `JourneySimulator`, `SimulationEngine`, and `AnalyticsService` and wires them together.
+- Drivers start `OFFLINE`. They must be brought online through `SimulationEngine.setDriverOnline(...)` before they can be dispatched.
+- Fleet reservations are keyed by both driver ID and ride ID. A stale release must never free a driver who has since been assigned to another ride.
+- The application runs on one simulation thread. No background threads, real GPS, sleeps, or real bank integrations are required.
 
-## Member 1's public entry points
+## Member 1: model, fleet and simulation
 
 ```java
-Passenger(String id, String name)
-Passenger(String id, String name, String phone)
-Driver(String id, String name, Vehicle vehicle, Location location)
-Driver(String id, String name, String phone, Vehicle vehicle, Location location)
-EconomyVehicle(String plate)
-PremiumVehicle(String plate)
-XLVehicle(String plate)
-Location(double x, double y)
-
-// UserDirectory
-void registerPassenger(Passenger passenger)
-void registerDriver(Driver driver) // Normally called by FleetManager, not the menu.
-Passenger getPassenger(String id)
-Driver getDriver(String id)
-Optional<User> findUser(String id)
-List<Passenger> listPassengers()
-List<Driver> listDrivers()
-
 // FleetManager(UserDirectory users)
 void registerDriver(Driver driver)
 Driver getDriver(String driverId)
@@ -50,15 +36,9 @@ boolean releaseDriver(String driverId, String rideId, int minute)
 boolean completeAssignment(String driverId, String rideId, int minute)
 void setDriverOnline(String driverId, boolean online, int minute)
 void relocateDriver(String driverId, Location location)
-void moveDriver(String driverId, String rideId, Location nextLocation) // Pickup/completion event only.
+void moveDriver(String driverId, String rideId, Location eventLocation)
 
-// SimulationClock
-int now()
-void tick()
-String timeLabel()
-
-// JourneySimulator() or JourneySimulator(double speedKmPerHour)
-double getSpeedKmPerHour()
+// JourneySimulator
 int travelMinutes(Location from, Location to)
 
 // SimulationEngine
@@ -70,19 +50,15 @@ Ride cancelRide(String rideId)
 void advanceMinutes(int minutes)
 void setDriverOnline(String driverId, boolean online)
 void refreshDispatch()
+void retryPendingPayments()
 int now()
 String timeLabel()
 Map<String, String> getPaymentErrors()
-void retryPendingPayments()
 ```
 
-SimulationEngine's constructor takes, in order: `SimulationClock`, `JourneySimulator`, `FleetManager`, `RideService`, `DispatchService`, `PaymentService`, and a default `PaymentMethod`.
+`reserveDriver` returns false when the driver is not available. `releaseDriver` and `completeAssignment` return false if the ride ID does not own the reservation. `completeAssignment` increments completed workload; ordinary release does not. `moveDriver` is used only at a pickup or journey-completion event.
 
-`reserveDriver` returns false when a driver is busy/offline. `releaseDriver` and `completeAssignment` return false if the given ride does not own that reservation. `completeAssignment` increments completed workload; ordinary release does not. The ride ID parameter deliberately refines the UML's shorthand `reserveDriver(id)` and `releaseDriver(id)` to guard stale events.
-
-Unknown IDs/invalid values throw `IllegalArgumentException`. Forbidden state changes throw `IllegalStateException`. Null object references are rejected. List/map results are unmodifiable snapshots, although the contained Driver/Ride objects remain the shared live objects.
-
-## Methods required from Member 2
+## Member 2: booking and application
 
 ```java
 // RideRequest
@@ -97,8 +73,13 @@ double getTripDistanceKm()
 String getId()
 RideRequest getRequest()
 RideStatus getStatus()
-Driver getDriver() // Null before assignment.
+Driver getDriver()
 double getQuotedFare()
+int getRequestedAt()
+int getAssignedAt()
+int getPickupAt()
+int getCompletedAt()
+int getCancelledAt()
 
 // RideService
 Ride requestRide(Passenger passenger, Location pickup, Location destination,
@@ -113,54 +94,58 @@ void completeRide(String rideId, int minute)
 void cancelRide(String rideId, int minute)
 ```
 
-RideStatus values: `REQUESTED`, `QUEUED`, `ASSIGNED`, `EN_ROUTE`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
+Booking owns passenger validation, ride creation, active-ride conflict checks and legal status transitions. It records `requestedAt`, `assignedAt`, `pickupAt`, `completedAt`, and `cancelledAt` in elapsed simulation minutes, using `-1` when an event has not occurred. Booking does not release drivers, retry dispatch, or process payments; SimulationEngine coordinates those side effects exactly once.
 
-Booking owns validation, ride creation and valid transitions. Cancellation validation must happen before Fleet/queue mutation. These RideService methods do **not** independently release drivers, retry dispatch, or process payment in this integration: SimulationEngine performs those side effects. Otherwise the same event would be processed twice.
+The console should route ride submission, cancellation, driver online/offline changes and time advancement through SimulationEngine. Register passengers through UserDirectory and drivers through FleetManager. After a manual driver relocation, call `simulation.refreshDispatch()`.
 
-The console should call `simulation.submitRide`, `simulation.cancelRide`, `simulation.setDriverOnline`, and `simulation.advanceMinutes`. User registration uses UserDirectory/FleetManager. After adding or manually relocating a driver, call `simulation.refreshDispatch()` to reconsider waiting requests.
-
-The Member 2 implementation must record `requestedAt`, `assignedAt`, `pickupAt`, `completedAt`, and `cancelledAt` as elapsed minutes, using `-1` when an event has not occurred. Average pickup wait is `pickupAt - requestedAt`; journey duration is `completedAt - pickupAt`. Include only rides where the relevant events actually occurred.
-
-## Methods required from Member 3
+## Member 3: dispatch
 
 ```java
 void dispatchRide(String rideId, int minute)
 void retryWaitingQueue(int minute)
 void removeWaitingRide(String rideId)
+List<String> getWaitingRideIds()
 ```
 
-Dispatch selects a candidate from Fleet's eligible drivers, quotes via Member 4's eventual PricingService, calls `fleet.reserveDriver(driverId, rideId, minute)`, then calls Booking's `assignDriver`. Roll back the reservation if assignment fails. Do not assign if reservation returns false.
+Dispatch obtains eligible drivers from FleetManager, selects one through `MatchingStrategy`, reserves it with `fleet.reserveDriver(driverId, rideId, minute)`, obtains the fare using `pricing.quote(request, eligibleDriverCount)`, and assigns it through `rides.assignDriver(...)`. If booking assignment fails after reservation, Dispatch releases the same reservation as rollback. If no driver can be reserved, Dispatch marks the ride `QUEUED` through RideService and adds it once to the FIFO waiting queue.
 
-If no driver can be reserved, queue the ride once. Retry must ignore/remove cancelled and terminal rides. Retry returns after checking the current queue; it must not spin waiting for future availability. Matching returns an ASSIGNED ride; the engine handles EN_ROUTE/pickup/travel.
+Queue retry checks each queued ride once per call. It removes cancelled/terminal entries and does not spin while waiting for future availability. The simulation engine handles `EN_ROUTE`, pickup and journey completion after Dispatch returns an `ASSIGNED` ride.
 
-Dispatch is now entirely unimplemented. Member 3 must implement it using MatchingStrategy, FleetManager, RideService and PricingService; no first-eligible fallback or zero-fare logic remains.
-
-## Methods required from Member 4
+## Member 4: pricing, payments and analytics
 
 ```java
-// PaymentMethod
-PaymentResult charge(double amount)
-
-// PaymentResult
-boolean success()
-String message()
+// PricingService
+double quote(RideRequest request)
+double quote(RideRequest request, int eligibleDriverCount)
+void setStrategy(PricingStrategy strategy)
 
 // PaymentService
 PaymentResult processPayment(Ride ride, PaymentMethod method, int minute)
+PaymentResult retryPayment(Ride ride, PaymentMethod method, int minute)
+PaymentResult chargeCancellationFee(Ride ride, PaymentMethod method, int minute)
+PaymentResult retryCancellationFee(Ride ride, PaymentMethod method, int minute)
+List<Transaction> getTransactions()
+Map<String, PaymentResult> getResults()
 ```
 
-The engine ignores the return value of `processPayment`, so a real implementation may use another return type or `void` if desired without changing that call. It must still record financial failure and deduplicate attempts by ride ID. Only a thrown exception is retained for engine retry; an ordinary failed PaymentResult is a completed failed attempt, not an engine retry request.
+Pricing is called by Dispatch with the number of eligible drivers. PaymentService records every attempt and deduplicates successful charges. Only successful ride-fare payments credit driver earnings; cancellation fees are platform revenue and do not credit the driver.
 
-Payment runs **after** Booking marks completion and Fleet releases the driver. A payment failure must not occupy the driver or prevent waiting rides from being assigned. A payment exception is exposed in the engine's error map; pending calls are retried on subsequent engine activity or an explicit `retryPendingPayments()` call.
+A declined payment is a recorded failed attempt and remains pending in SimulationEngine for an explicit retry. A thrown payment exception is also retained. After a wallet top-up or recovery, the console's **Retry Pending Payments** action calls `simulation.retryPendingPayments()`. A retry may append another attempt after a failure, but a previously successful payment is never charged again.
 
-For Finance/Analytics, Driver exposes `getCompletedRides()`, `getBusyMinutes(int now)`, `getEarnings()`, and `addEarnings(double amount)`. `addEarnings` validates an amount but does not deduplicate it: the real PaymentService must credit earnings only once per successful transaction. Completed workload and paid earnings are separate measures. `getBusyMinutes(now)` includes cancelled assignments and the elapsed portion of any current assignment; divide by an explicitly chosen observation window when calculating utilization.
+## Event-based simulation behaviour
 
-## Simplified simulation behaviour
+There is no continuous driver movement. JourneySimulator calculates travel durations only. After assignment, SimulationEngine schedules a pickup-arrival event. At that event the driver location changes directly to the pickup and the ride becomes `IN_PROGRESS`. The engine then schedules a completion event. At completion, the driver location changes directly to the destination, Booking marks the ride `COMPLETED`, Fleet releases the driver, and Finance attempts payment.
 
-There is no continuous driver movement. JourneySimulator calculates each leg's duration once. The engine schedules a pickup event, then a completion event. Until an event occurs, the recorded driver location remains at the last event location. At pickup it becomes the pickup point; at completion it becomes the destination. A cancellation before pickup leaves it at the assignment location.
+The driver's recorded location remains at its last event location between events. Cancelling before pickup leaves the driver at the last recorded location and releases the reservation. A cancellation after assignment but before pickup incurs the configured cancellation fee; the fee can be retried if payment initially fails.
 
-The old `Location.moveTowards(...)` and `JourneySimulator.moveOneMinute(...)` methods have been removed. Existing booking/dispatch/payment signatures and the UML class hierarchy remain the same. FleetManager's `moveDriver` method is now used only to set the location when an event occurs.
+Each leg is calculated independently using straight-line Euclidean distance and a default speed of 30 km/h. Travel minutes are rounded up to whole minutes; a zero-distance leg takes zero minutes. A zero-distance pickup or trip is processed immediately at the current simulation minute.
 
-## Integration boundary
+## Error and state rules
 
-All operations assume a single Java application thread. The simulation represents several simultaneous journeys through ticks; it does not require threads, locks, real GPS, or real bank payments. Keep the existing UML class hierarchy; integrate the real booking, matching, pricing, finance, and analytics services against these boundaries or adjust the call sites together.
+- Blank IDs, invalid values and unknown IDs are rejected with `IllegalArgumentException`.
+- Forbidden lifecycle or driver-state changes are rejected with `IllegalStateException`.
+- Null object references are rejected.
+- Returned lists and maps are unmodifiable snapshots; their contained domain objects remain shared live instances.
+- Cancellation validation occurs before queue or fleet mutation.
+- Driver release happens before a newly available driver is offered to the waiting queue.
+- Payment failure does not occupy a driver or prevent queued rides from being dispatched.

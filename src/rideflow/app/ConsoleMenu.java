@@ -88,7 +88,7 @@ public final class ConsoleMenu {
         System.out.println(" 7. Set Driver Online / Offline");
         System.out.println(" 8. Switch Matching or Pricing Strategy");
         System.out.println(" 9. View Operational Analytics & Fleet Status");
-        System.out.println("10. View Payment Errors / Top Up Demo Wallet");
+        System.out.println("10. Payment Maintenance (Errors / Retry / Wallet)");
         System.out.println(" 0. Exit");
         System.out.println("-------------------------------------------------");
     }

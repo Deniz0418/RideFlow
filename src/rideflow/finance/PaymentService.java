@@ -165,6 +165,25 @@ public final class PaymentService {
     /** Lower-level cancellation entry point used by self-tests and the console. */
     public PaymentResult settleCancellation(String rideId, String driverId, double fee,
             PaymentMethod method, int minute) {
+        return settleCancellationInternal(rideId, driverId, fee, method, minute, false);
+    }
+
+    /** Retries a previously declined/exceptional cancellation-fee attempt without double charging success. */
+    public PaymentResult retryCancellationFee(Ride ride, PaymentMethod method, int minute) {
+        Objects.requireNonNull(ride, "Ride");
+        Objects.requireNonNull(method, "Payment method");
+        if (ride.getStatus() != RideStatus.CANCELLED)
+            throw new IllegalStateException("Cancellation fees need a cancelled ride: " + ride.getId());
+        if (ride.getAssignedAt() < 0 || ride.getPickupAt() >= 0)
+            throw new IllegalStateException("No cancellation fee is due for ride: " + ride.getId());
+        Driver driver = ride.getDriver();
+        double fee = cancellationFee(ride.getQuotedFare());
+        return settleCancellationInternal(ride.getId(), driver == null ? "-" : driver.getId(),
+                fee, method, minute, true);
+    }
+
+    private PaymentResult settleCancellationInternal(String rideId, String driverId, double fee,
+            PaymentMethod method, int minute, boolean allowRetryAfterFailure) {
         Objects.requireNonNull(rideId, "Ride ID");
         Objects.requireNonNull(driverId, "Driver ID");
         Objects.requireNonNull(method, "Payment method");
@@ -173,8 +192,9 @@ public final class PaymentService {
             throw new IllegalArgumentException("Minute must not be negative");
         String key = cancellationKey(rideId);
         PaymentResult previous = results.get(key);
-        if (previous != null) return previous; // idempotent: never bill the same cancellation twice
-        return record(key, rideId, driverId, fee, method, minute, Transaction.Kind.CANCELLATION_FEE, null);
+        if (previous != null && (previous.success() || !allowRetryAfterFailure)) return previous;
+        return record(key, rideId, driverId, fee, method, minute,
+                Transaction.Kind.CANCELLATION_FEE, null);
     }
 
     /** Recorded fare outcome per ride ID, unmodifiable snapshot. */

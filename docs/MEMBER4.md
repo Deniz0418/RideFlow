@@ -1,12 +1,9 @@
 # Member 4 — Pricing, Payments, Transactions and Analytics
 
-**Status: implemented and verified.** `java rideflow.finance.FinanceModule` runs 64
-self-checks covering every rule below; all pass. The full application is still not
-runnable because Member 2's booking/console classes are stubs (see
-"Integration" at the end).
-
-Nothing outside `src/rideflow/finance` was modified. The package compiles on its
-own against the current `model`, `fleet` and `booking` classes.
+**Status: implemented and integrated.** `java rideflow.finance.FinanceModule` runs 64
+self-checks covering the finance rules below. The full RideFlow source tree now
+compiles together, and the simulation invokes fare settlement and pre-pickup
+cancellation fees through the shared PaymentService.
 
 ## Files
 
@@ -68,7 +65,8 @@ fare never changes: Dispatch quotes once and stores the value on the ride.
 - **Wallet** holds a balance, declines when the balance is short and supports
   `topUp(...)` so the demo can fail once and then succeed.
 - A decline returns `PaymentResult.failed(...)`: the attempt is recorded with
-  **zero** revenue and **zero** earnings.
+  **zero** revenue and **zero** earnings. SimulationEngine keeps the payment
+  pending so the user can top up a wallet and explicitly retry it.
 - Successful fare split: 20 % platform commission (`getPlatformRevenue()`), 80 %
   credited to the driver through `Driver.addEarnings(...)` exactly once
   (`getDriverEarningsTotal()`). The commission rate is a constructor argument.
@@ -144,8 +142,11 @@ Rules to respect:
 3. Surge needs the eligible-driver count. `quote(request)` deliberately means
    "no scarcity signal" and charges the standard fare.
 4. Finance never changes ride status or driver availability.
-5. A failed payment is a completed attempt, not a retry request. Only a thrown
-   exception should be retried by the engine.
+5. A failed payment is recorded and remains pending for an explicit retry.
+   `SimulationEngine.retryPendingPayments()` calls `retryPayment(...)` after a
+   recorded decline, or retries `processPayment(...)` if the earlier attempt threw.
+6. A pre-pickup cancellation fee is charged once. If it is declined, use
+   `retryCancellationFee(...)` through the simulation's retry action.
 
 ## Running the checks
 
@@ -160,23 +161,24 @@ Last run: **64 checks, 0 failed** (standard fares, surge table, card/wallet
 failures, duplicate charges, retry, cancellation fee, utilisation, report and
 strategy comparison).
 
-## Known integration issues in the current repository
+## Integrated status
 
-These are outside Member 4's files but block the NetBeans build:
+The integration mismatches previously listed here have been corrected:
 
-1. `dispatch/DispatchService.java` calls APIs that do not exist on the current
-   skeletons: `fleet.reserveDriver(id)`, `fleet.releaseDriver(id)`,
-   `ride.setStatus(...)`, `request.getRequestedMinute()`, `new RideService()`,
-   `new FleetManager()`. Member 3 must align them with `FleetManager`
-   (`reserveDriver(driverId, rideId, minute)`), `RideService` (constructed with
-   `UserDirectory`) and Booking's `queueRide(...)` instead of `setStatus`.
-2. `dispatch/DispatchService.java` still quotes with `pricing.quote(request)`;
-   change it to `pricing.quote(request, eligible.size())` or surge pricing will
-   never trigger in the integrated application.
-3. `booking/*`, `app/*` remain Member 2 stubs, so `processPayment` cannot run
-   end to end until `Ride` exposes `COMPLETED` rides with a driver and fare.
+- Dispatch now uses `FleetManager(UserDirectory)`, ride-ID-aware reservation and
+  release methods, `RideService.queueRide(...)`, and the current fare quotation
+  signature `pricing.quote(request, eligible.size())`.
+- Booking and Console are implemented and compile with the other packages.
+- SimulationEngine schedules pickup and completion events without continuous
+  driver movement, releases drivers before queue retry, charges eligible
+  cancellation fees, and retains failed payments for explicit retry.
 
-A temporary harness (`tmp/intg`, **not** committed) mimicked Member 2's contract
-to prove the finance path end to end: four rides (card, wallet failure → top-up →
-retry, cancellation fee, cash), ledger gross 36.40, platform 8.88, driver pay
-27.52, and a report with real utilisation (D1 58.3 %, D2 35.4 %, D3 6.3 %).
+Verified together on Java 21:
+
+- `rideflow.booking.BookingModule`: 43 checks, 0 failed.
+- `rideflow.dispatch.DispatchModule`: all three dispatch scenarios passed.
+- `rideflow.finance.FinanceModule`: 64 checks, 0 failed.
+- `rideflow.app.DemoScriptRunner`: all scripted scenarios completed.
+- Additional simulation integration checks covered event-only location updates,
+  payment retry after wallet top-up, cancellation-fee retry, and queue retry after
+  journey completion.

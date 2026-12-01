@@ -46,8 +46,7 @@ public final class BookingModule {
     }
 
     private static void testFullRideLifecycleAndTimestamps() {
-        System.out.println("
-[Test 1] Full Ride Lifecycle & Timestamp Invariants");
+        System.out.println("\n[Test 1] Full Ride Lifecycle & Timestamp Invariants");
         UserDirectory users = new UserDirectory();
         Passenger alice = new Passenger("P001", "Alice");
         users.registerPassenger(alice);
@@ -86,8 +85,7 @@ public final class BookingModule {
     }
 
     private static void testPartySizeAndVehicleCategoryRules() {
-        System.out.println("
-[Test 2] Party Size & Vehicle Category Compatibility");
+        System.out.println("\n[Test 2] Party Size & Vehicle Category Compatibility");
         UserDirectory users = new UserDirectory();
         Passenger bob = new Passenger("P002", "Bob");
         users.registerPassenger(bob);
@@ -110,8 +108,7 @@ public final class BookingModule {
     }
 
     private static void testSingleActiveRidePerPassengerRule() {
-        System.out.println("
-[Test 3] Single Active Ride per Passenger Constraint");
+        System.out.println("\n[Test 3] Single Active Ride per Passenger Constraint");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         users.registerPassenger(p1);
@@ -127,8 +124,7 @@ public final class BookingModule {
     }
 
     private static void testCancellationBoundaries() {
-        System.out.println("
-[Test 4] Cancellation Allowed Before Pickup Only");
+        System.out.println("\n[Test 4] Cancellation Allowed Before Pickup Only");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         users.registerPassenger(p1);
@@ -150,8 +146,7 @@ public final class BookingModule {
     }
 
     private static void testInvalidTransitionsAndBackwardsTime() {
-        System.out.println("
-[Test 5] Illegal Transitions & Backwards Timestamps");
+        System.out.println("\n[Test 5] Illegal Transitions & Backwards Timestamps");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         users.registerPassenger(p1);
@@ -174,8 +169,7 @@ public final class BookingModule {
     }
 
     private static void testUnmodifiableListSnapshotAndDeterministicOrder() {
-        System.out.println("
-[Test 6] Deterministic Order & Unmodifiable Snapshots");
+        System.out.println("\n[Test 6] Deterministic Order & Unmodifiable Snapshots");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         Passenger p2 = new Passenger("P002", "Bob");
@@ -195,8 +189,7 @@ public final class BookingModule {
     }
 
     private static void testUnregisteredPassengerAndNullRejection() {
-        System.out.println("
-[Test 7] Unregistered Passenger & Null Guards");
+        System.out.println("\n[Test 7] Unregistered Passenger & Null Guards");
         UserDirectory users = new UserDirectory();
         Passenger registered = new Passenger("P001", "Alice");
         Passenger unregistered = new Passenger("P999", "Ghost");
@@ -217,8 +210,7 @@ public final class BookingModule {
     }
 
     private static void testMultiplePassengersConcurrentRides() {
-        System.out.println("
-[Test 8] Multiple Passengers Holding Concurrent Rides");
+        System.out.println("\n[Test 8] Multiple Passengers Holding Concurrent Rides");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         Passenger p2 = new Passenger("P002", "Bob");
@@ -249,8 +241,7 @@ public final class BookingModule {
     }
 
     private static void testDuplicateCancellationAndTerminalStateGuards() {
-        System.out.println("
-[Test 9] Terminal State Immutability Guards");
+        System.out.println("\n[Test 9] Terminal State Immutability Guards");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         users.registerPassenger(p1);
@@ -280,8 +271,7 @@ public final class BookingModule {
     }
 
     private static void testZeroDistanceAndWaitJourneyMetrics() {
-        System.out.println("
-[Test 10] Zero-Distance Trip & Analytics Wait/Journey Calculations");
+        System.out.println("\n[Test 10] Zero-Distance Trip & Analytics Wait/Journey Calculations");
         UserDirectory users = new UserDirectory();
         Passenger p1 = new Passenger("P001", "Alice");
         users.registerPassenger(p1);
