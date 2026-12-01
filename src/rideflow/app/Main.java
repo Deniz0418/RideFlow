@@ -3,10 +3,10 @@ package rideflow.app;
 import java.util.Scanner;
 
 /**
- * MEMBER 2 — application entry point.
+ * Application entry point.
  *
- * <p>Bootstraps {@link AppContext#withDemoData()} and starts the interactive
- * {@link ConsoleMenu}.</p>
+ * Bootstraps AppContext.withDemoData() and starts the interactive
+ * ConsoleMenu.
  */
 public final class Main {
     public static void main(String[] args) {

@@ -6,11 +6,11 @@ import rideflow.model.Passenger;
 import rideflow.model.VehicleCategory;
 
 /**
- * MEMBER 2 — immutable booking request submitted by a passenger.
+ * Immutable booking request submitted by a passenger.
  *
- * <p>Validates non-null references, party size bounds (1–6), and vehicle
- * capacity compatibility (5–6 passengers require {@link VehicleCategory#XL})
- * at construction time.</p>
+ * Validates non-null references, party size bounds (1–6), and vehicle
+ * capacity compatibility (5–6 passengers require VehicleCategory.XL)
+ * at construction time.
  */
 public final class RideRequest {
     private final Passenger passenger;
@@ -71,7 +71,9 @@ public final class RideRequest {
         return requestedMinute;
     }
 
-    /** Returns straight-line trip distance in kilometres from pickup to destination. */
+    /**
+     * Returns straight-line trip distance in kilometres from pickup to destination.
+     */
     public double getTripDistanceKm() {
         return pickup.distanceTo(destination);
     }

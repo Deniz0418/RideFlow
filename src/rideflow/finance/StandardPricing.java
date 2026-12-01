@@ -6,20 +6,19 @@ import java.util.Objects;
 import rideflow.model.VehicleCategory;
 
 /**
- * MEMBER 4 — base fare plus a per-kilometre rate for the chosen vehicle type.
+ * Base fare plus a per-kilometre rate for the chosen vehicle type.
  *
- * <p>Rule agreed for this project:</p>
- * <pre>
+ * Rule agreed for this project:
+ *
  * standard fare = base fare + trip distance (km) x category rate
- * </pre>
  *
- * <p>Default rates follow the proposal table: Economy is the standard rate,
+ * Default rates follow the proposal table: Economy is the standard rate,
  * Premium charges a higher rate, XL charges the highest rate for its capacity.
  * The base fare covers the first part of every trip, so a zero-distance trip
- * still costs exactly the base fare.</p>
+ * still costs exactly the base fare.
  *
- * <p>Scarcity is not considered here; {@link SurgePricing} decorates this
- * strategy to add a demand multiplier.</p>
+ * Scarcity is not considered here; SurgePricing decorates this
+ * strategy to add a demand multiplier.
  */
 public final class StandardPricing implements PricingStrategy {
 
@@ -28,7 +27,9 @@ public final class StandardPricing implements PricingStrategy {
     private final double baseFare;
     private final Map<VehicleCategory, Double> ratePerKm;
 
-    /** Economy 0.90/km, Premium 1.40/km, XL 1.70/km, base fare 2.50. */
+    /**
+     * Economy 0.90/km, Premium 1.40/km, XL 1.70/km, base fare 2.50.
+     */
     public StandardPricing() {
         this(DEFAULT_BASE_FARE, defaultRates());
     }

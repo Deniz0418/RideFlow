@@ -15,17 +15,15 @@ import rideflow.booking.RideService;
 import rideflow.model.Driver;
 
 /**
- * MEMBER 4 - operational analytics and performance reports.
+ * Operational analytics and performance reports.
  *
- * <p>Produces the report set required by the proposal: ride volumes, cancelled
+ * Produces the report set required by the proposal: ride volumes, cancelled
  * and unfulfilled requests, passenger waiting time, journey duration, driver
  * utilisation, vehicle usage, platform revenue, driver earnings and the
- * distribution of assignments used to compare dispatch strategies.</p>
+ * distribution of assignments used to compare dispatch strategies.
  *
- * <p>The service only <em>reads</em> state owned by the other members:
- * rides from Member 2, drivers from Member 1 and transactions from
- * {@link PaymentService}. It never changes a ride status or a driver's
- * availability, which keeps reporting side-effect free and repeatable.</p>
+ * The service reads ride, fleet and payment data without changing their state.
+ * This keeps reporting side-effect free and repeatable.
  */
 public final class AnalyticsService {
 
@@ -33,7 +31,9 @@ public final class AnalyticsService {
     private final FleetManager fleet;
     private final PaymentService payments;
 
-    /** Full-service constructor used by the application context. */
+    /**
+     * Full-service constructor used by the application context.
+     */
     public AnalyticsService(RideService rides, FleetManager fleet, PaymentService payments) {
         this.rides = Objects.requireNonNull(rides, "Ride service");
         this.fleet = Objects.requireNonNull(fleet, "Fleet");
@@ -43,7 +43,7 @@ public final class AnalyticsService {
     /**
      * Reporting-only constructor for code that already holds the ride and driver
      * collections (for example a replay of two dispatch strategies). The
-     * {@link #summary(int)} shortcut then refuses to run because no live services
+     * summary(int) shortcut then refuses to run because no live services
      * are attached.
      */
     public AnalyticsService(PaymentService payments) {
@@ -52,7 +52,9 @@ public final class AnalyticsService {
         this.payments = Objects.requireNonNull(payments, "Payment service");
     }
 
-    /** Report against the services wired into this instance. */
+    /**
+     * Report against the services wired into this instance.
+     */
     public String summary(int now) {
         if (rides == null || fleet == null)
             throw new IllegalStateException("This analytics service was built without live ride/fleet services; "
@@ -62,7 +64,7 @@ public final class AnalyticsService {
 
     /**
      * Report over explicit data, matching the UML signature
-     * {@code summary(rides, drivers, transactions)}. The observation minute is
+     * summary(rides, drivers, transactions). The observation minute is
      * derived from the latest ride event or transaction, so the same inputs always
      * produce the same report.
      */
@@ -72,7 +74,7 @@ public final class AnalyticsService {
     }
 
     /**
-     * Structured snapshot behind {@link #summary}. Kept public so the console and
+     * Structured snapshot behind summary. Kept public so the console and
      * the dispatch comparison can reuse the numbers without parsing text.
      */
     public Report snapshot(List<Ride> rides, List<Driver> drivers,
@@ -149,7 +151,9 @@ public final class AnalyticsService {
                 Map.copyOf(categoryUsage), Map.copyOf(assignmentCounts), Map.copyOf(utilisation));
     }
 
-    /** Renders a snapshot as the human-readable report used by the console. */
+    /**
+     * Renders a snapshot as the human-readable report used by the console.
+     */
     public static String render(Report report) {
         Objects.requireNonNull(report, "Report");
         StringBuilder out = new StringBuilder();

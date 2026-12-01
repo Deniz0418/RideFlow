@@ -9,37 +9,42 @@ import rideflow.model.EconomyVehicle;
 import rideflow.model.Location;
 
 /**
- * MEMBER 4 - factory for the finance objects plus a standalone verification
+ * Factory for the finance objects plus a standalone verification
  * runner.
  *
- * <p>The rest of the application should obtain finance objects from here so
+ * The rest of the application should obtain finance objects from here so
  * every module shares one pricing policy, one payment service (one revenue
- * ledger) and one analytics service:</p>
- * <pre>
- * PaymentService payments = FinanceModule.newPaymentService();
- * PricingService pricing  = FinanceModule.newPricingService();      // standard
- * // or FinanceModule.newSurgePricingService()                     // demand-based
- * PaymentMethod  method   = FinanceModule.newDemoWallet();          // default method
- * </pre>
+ * ledger) and one analytics service:
  *
- * <p>Run {@code java rideflow.finance.FinanceModule} to execute the pricing,
- * payment, book-keeping and analytics checks without needing the console.</p>
+ * PaymentService payments = FinanceModule.newPaymentService();
+ * PricingService pricing = FinanceModule.newPricingService(); // standard
+ * // or FinanceModule.newSurgePricingService() // demand-based
+ * PaymentMethod method = FinanceModule.newDemoWallet(); // default method
+ *
+ * Run java rideflow.finance.FinanceModule to execute the pricing,
+ * payment, book-keeping and analytics checks without needing the console.
  */
 public final class FinanceModule {
 
     private FinanceModule() { }
 
-    /** Standard pricing: base fare plus distance times the category rate. */
+    /**
+     * Standard pricing: base fare plus distance times the category rate.
+     */
     public static PricingService newPricingService() {
         return new PricingService(new StandardPricing());
     }
 
-    /** Surge pricing on top of the standard fare, driven by eligible-driver scarcity. */
+    /**
+     * Surge pricing on top of the standard fare, driven by eligible-driver scarcity.
+     */
     public static PricingService newSurgePricingService() {
         return new PricingService(new SurgePricing());
     }
 
-    /** One revenue ledger per application; share this instance with the engine. */
+    /**
+     * One revenue ledger per application; share this instance with the engine.
+     */
     public static PaymentService newPaymentService() {
         return new PaymentService();
     }
@@ -49,13 +54,19 @@ public final class FinanceModule {
         return new AnalyticsService(rides, fleet, payments);
     }
 
-    /** Cash always succeeds; useful as a fallback default method. */
+    /**
+     * Cash always succeeds; useful as a fallback default method.
+     */
     public static PaymentMethod newDemoCash() { return new CashPayment(); }
 
-    /** Demo wallet with a 100.00 balance. */
+    /**
+     * Demo wallet with a 100.00 balance.
+     */
     public static PaymentMethod newDemoWallet() { return WalletPayment.demoWallet(); }
 
-    /** Demo card with a 50.00 limit. */
+    /**
+     * Demo card with a 50.00 limit.
+     */
     public static PaymentMethod newDemoCard() { return CardPayment.demoCard(); }
 
     // ------------------------------------------------------------------ self-test

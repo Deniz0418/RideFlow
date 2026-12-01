@@ -23,11 +23,11 @@ import rideflow.simulation.SimulationClock;
 import rideflow.simulation.SimulationEngine;
 
 /**
- * MEMBER 2 — application composition root.
+ * Application composition root.
  *
- * <p>Instantiates exactly one shared instance of every service across all four
- * team modules and connects them consistently. Provides {@link #withDemoData()}
- * for repeatable interactive demonstrations.</p>
+ * Instantiates exactly one shared instance of every service across all four
+ * team modules and connects them consistently. Provides withDemoData()
+ * for repeatable interactive demonstrations.
  */
 public final class AppContext {
     public final UserDirectory users;
@@ -78,7 +78,7 @@ public final class AppContext {
         ctx.fleet.registerDriver(new Driver("D003", "Clara", new PremiumVehicle("SGB-2001"), new Location(1, 4)));
         ctx.fleet.registerDriver(new Driver("D004", "David", new XLVehicle("SGC-3001"), new Location(2, 1)));
 
-        // Drivers begin OFFLINE by Member 1's rule; bring them online via SimulationEngine.
+        // Drivers begin OFFLINE by default; bring them online through SimulationEngine.
         ctx.simulation.setDriverOnline("D001", true);
         ctx.simulation.setDriverOnline("D002", true);
         ctx.simulation.setDriverOnline("D003", true);

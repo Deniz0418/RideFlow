@@ -23,11 +23,11 @@ import rideflow.model.VehicleCategory;
 import rideflow.model.XLVehicle;
 
 /**
- * MEMBER 2 — interactive command-line interface for RideFlow.
+ * Interactive command-line interface for RideFlow.
  *
- * <p>Routes booking submissions, cancellations, time advancement, and driver
- * availability changes through {@code SimulationEngine} so all modules remain
- * synchronized. Uses safe line-based parsing to prevent input crashes.</p>
+ * Routes booking submissions, cancellations, time advancement, and driver
+ * availability changes through SimulationEngine so all modules remain
+ * synchronized. Uses safe line-based parsing to prevent input crashes.
  */
 public final class ConsoleMenu {
     private final AppContext app;

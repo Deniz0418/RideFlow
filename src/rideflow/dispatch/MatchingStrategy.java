@@ -9,7 +9,7 @@ public interface MatchingStrategy {
     /**
      * Selects the best driver from a pre-filtered list of eligible drivers.
      *
-     * @param request  The passenger's ride request
+     * @param request The passenger's ride request
      * @param eligible List of available drivers matching capacity and vehicle category
      * @return An Optional containing the chosen Driver, or empty if none is suitable
      */

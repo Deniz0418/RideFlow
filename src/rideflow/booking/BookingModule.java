@@ -11,12 +11,12 @@ import rideflow.model.VehicleCategory;
 import rideflow.model.XLVehicle;
 
 /**
- * MEMBER 2 — Ride Booking and Console verification suite.
+ * Ride Booking and Console verification suite.
  *
- * <p>Run {@link #main(String[])} to verify booking validation, lifecycle
+ * Run main(String[]) to verify booking validation, lifecycle
  * transitions, timestamp invariants, single-active-ride conflict checks,
  * cancellation boundaries, unmodifiable snapshots, multi-passenger isolation,
- * and null/unregistered-account guards independently of the interactive CLI.</p>
+ * and null/unregistered-account guards independently of the interactive CLI.
  */
 public final class BookingModule {
 

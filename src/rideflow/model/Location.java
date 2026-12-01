@@ -3,7 +3,9 @@ package rideflow.model;
 import java.util.Locale;
 import java.util.Objects;
 
-/** Immutable coordinates in kilometres; negative coordinates are valid. */
+/**
+ * Immutable coordinates in kilometres; negative coordinates are valid.
+ */
 public final class Location {
     private final double x;
     private final double y;

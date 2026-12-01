@@ -11,7 +11,9 @@ import rideflow.finance.PricingService;
 import rideflow.fleet.FleetManager;
 import rideflow.model.Driver;
 
-/** Coordinates driver matching, reservations, fare quotation and the waiting queue. */
+/**
+ * Coordinates driver matching, reservations, fare quotation and the waiting queue.
+ */
 public final class DispatchService {
 
     private final FleetManager fleet;
@@ -43,7 +45,9 @@ public final class DispatchService {
 
     public void setPricingService(PricingService pricing) { this.pricing = pricing; }
 
-    /** Attempts to assign one eligible driver, otherwise places the ride in FIFO waiting order. */
+    /**
+     * Attempts to assign one eligible driver, otherwise places the ride in FIFO waiting order.
+     */
     public void dispatchRide(String id, int minute) {
         if (id == null || id.isBlank())
             throw new IllegalArgumentException("Ride ID must not be blank");
@@ -86,7 +90,9 @@ public final class DispatchService {
         waitingQueue.add(id);
     }
 
-    /** Retries queued rides in FIFO order whenever the simulation has a dispatch opportunity. */
+    /**
+     * Retries queued rides in FIFO order whenever the simulation has a dispatch opportunity.
+     */
     public void retryWaitingQueue(int minute) {
         for (String id : waitingQueue.snapshot()) {
             Ride ride = rides.getRide(id);

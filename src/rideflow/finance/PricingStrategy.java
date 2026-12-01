@@ -5,29 +5,31 @@ import rideflow.booking.RideRequest;
 import rideflow.model.VehicleCategory;
 
 /**
- * MEMBER 4 — strategy interface for fare calculation.
+ * Strategy interface for fare calculation.
  *
- * <p>A strategy converts a trip distance and a vehicle category into a quoted
- * fare. {@code eligibleCount} is the number of drivers Dispatch could see for
- * the request: a scarcity signal used by {@link SurgePricing} and ignored by
- * {@link StandardPricing}. Pass {@link #UNKNOWN_ELIGIBLE} when no dispatch
- * information is available; strategies must then behave as "no surge".</p>
+ * A strategy converts a trip distance and a vehicle category into a quoted
+ * fare. eligibleCount is the number of drivers Dispatch could see for
+ * the request: a scarcity signal used by SurgePricing and ignored by
+ * StandardPricing. Pass UNKNOWN_ELIGIBLE when no dispatch
+ * information is available; strategies must then behave as "no surge".
  *
- * <p>Implementations are pure: the same inputs always produce the same fare.
+ * Implementations are pure: the same inputs always produce the same fare.
  * That keeps quotes repeatable and lets Dispatch fix a fare when it assigns a
- * driver (a confirmed fare must not change afterwards).</p>
+ * driver (a confirmed fare must not change afterwards).
  */
 public interface PricingStrategy {
 
-    /** Eligible-count value meaning "dispatch did not supply a scarcity signal". */
+    /**
+     * Eligible-count value meaning "dispatch did not supply a scarcity signal".
+     */
     int UNKNOWN_ELIGIBLE = -1;
 
     /**
      * Quotes a fare.
      *
-     * @param distanceKm    trip distance in kilometres, finite and nonnegative
-     * @param category      requested vehicle category
-     * @param eligibleCount number of currently eligible drivers, or {@link #UNKNOWN_ELIGIBLE}
+     * @param distanceKm trip distance in kilometres, finite and nonnegative
+     * @param category requested vehicle category
+     * @param eligibleCount number of currently eligible drivers, or UNKNOWN_ELIGIBLE
      * @return fare in currency units, rounded to cents
      */
     double quote(double distanceKm, VehicleCategory category, int eligibleCount);
@@ -42,7 +44,9 @@ public interface PricingStrategy {
         return quote(request.getTripDistanceKm(), request.getCategory(), eligibleCount);
     }
 
-    /** Human-readable strategy name used by quotes and analytics reports. */
+    /**
+     * Human-readable strategy name used by quotes and analytics reports.
+     */
     default String name() {
         return getClass().getSimpleName();
     }

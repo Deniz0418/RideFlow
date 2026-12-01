@@ -9,7 +9,9 @@ import rideflow.model.Driver;
 import rideflow.model.Location;
 import rideflow.model.VehicleCategory;
 
-/** Owns the fleet. All operations run on the single console/simulation thread. */
+/**
+ * Owns the fleet. All operations run on the single console/simulation thread.
+ */
 public final class FleetManager {
     private final UserDirectory users;
     private final Map<String, Driver> drivers = new LinkedHashMap<>();
@@ -44,7 +46,9 @@ public final class FleetManager {
                 .filter(d -> d.getVehicle().canCarry(partySize)).toList();
     }
 
-    /** Rechecks availability when reserving; an earlier eligibility list may be stale. */
+    /**
+     * Rechecks availability when reserving; an earlier eligibility list may be stale.
+     */
     public boolean reserveDriver(String driverId, String rideId, int minute) {
         return getDriver(driverId).assign(rideId, minute);
     }

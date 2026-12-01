@@ -4,36 +4,26 @@ import java.util.Objects;
 import rideflow.model.VehicleCategory;
 
 /**
- * MEMBER 4 — demand-based surge pricing.
+ * Demand-based surge pricing.
  *
- * <p>Surge is expressed as a multiplier applied to the standard fare:</p>
- * <pre>
- * final fare = standard fare x demand multiplier
- * </pre>
+ * The final fare is the standard fare multiplied by a demand multiplier. The
+ * multiplier depends on the number of eligible drivers:
+ * - Unknown count (-1): 1.00, use the standard fare.
+ * - 0 drivers: 2.50, maximum surge.
+ * - 1 driver: 1.60.
+ * - 2 drivers: 1.25.
+ * - 3–4 drivers: 1.10.
+ * - 5 or more drivers: 1.00, no surge.
  *
- * <p>The multiplier is driven by scarcity: the fewer eligible drivers Dispatch
- * can offer for a request, the more expensive the trip becomes. The table below
- * is deliberately small, documented and repeatable so that two runs of the same
- * scenario always quote identical fares:</p>
- *
- * <table border="1">
- *   <caption>Demand multiplier</caption>
- *   <tr><th>Eligible drivers</th><th>Multiplier</th><th>Meaning</th></tr>
- *   <tr><td>unknown (-1)</td><td>1.00</td><td>no scarcity signal, charge standard fare</td></tr>
- *   <tr><td>0</td><td>2.50</td><td>nobody available, maximum surge</td></tr>
- *   <tr><td>1</td><td>1.60</td><td>one driver for the request</td></tr>
- *   <tr><td>2</td><td>1.25</td><td>light competition for the request</td></tr>
- *   <tr><td>3 - 4</td><td>1.10</td><td>nearly balanced supply and demand</td></tr>
- *   <tr><td>5 or more</td><td>1.00</td><td>plenty of drivers, no surge</td></tr>
- * </table>
- *
- * <p>{@code maxMultiplier} caps the table so a configured ceiling can never be
- * exceeded.</p>
+ * The configured maximum multiplier caps the result. The rules are deterministic,
+ * so the same request and driver availability always produce the same fare.
  */
 public final class SurgePricing implements PricingStrategy {
 
     public static final double DEFAULT_MAX_MULTIPLIER = 2.50;
-    /** Multiplier used when dispatch reports more than four eligible drivers. */
+    /**
+     * Multiplier used when dispatch reports more than four eligible drivers.
+     */
     public static final double BALANCED_MULTIPLIER = 1.10;
     public static final int BALANCED_THRESHOLD = 5;
 
@@ -55,7 +45,9 @@ public final class SurgePricing implements PricingStrategy {
 
     public double getMaxMultiplier() { return maxMultiplier; }
 
-    /** Table lookup described in the class comment, capped by {@link #getMaxMultiplier()}. */
+    /**
+     * Table lookup described in the class comment, capped by getMaxMultiplier().
+     */
     public double multiplierFor(int eligibleCount) {
         double multiplier;
         if (eligibleCount == UNKNOWN_ELIGIBLE) {

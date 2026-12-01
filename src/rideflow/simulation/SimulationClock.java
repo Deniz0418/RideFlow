@@ -2,7 +2,9 @@ package rideflow.simulation;
 
 import java.util.Locale;
 
-/** Minute zero is 10:00 on day zero. No sleeps or real-world clock are used. */
+/**
+ * Minute zero is 10:00 on day zero. No sleeps or real-world clock are used.
+ */
 public final class SimulationClock {
     private int minute;
 
@@ -10,7 +12,9 @@ public final class SimulationClock {
 
     public void tick() { advanceTo(Math.addExact(minute, 1)); }
 
-    /** Advances directly to an event or target minute without simulating intermediate movement. */
+    /**
+     * Advances directly to an event or target minute without simulating intermediate movement.
+     */
     public void advanceTo(int targetMinute) {
         if (targetMinute < minute) {
             throw new IllegalArgumentException("Simulation time cannot move backwards");

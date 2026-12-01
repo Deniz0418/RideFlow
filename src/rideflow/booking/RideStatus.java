@@ -1,10 +1,10 @@
 package rideflow.booking;
 
 /**
- * MEMBER 2 — lifecycle status of a ride booking.
+ * Lifecycle status of a ride booking.
  *
- * <p>Active statuses represent bookings that have not yet reached a terminal
- * state ({@link #COMPLETED} or {@link #CANCELLED}).</p>
+ * Active statuses represent bookings that have not yet reached a terminal
+ * state (COMPLETED or CANCELLED).
  */
 public enum RideStatus {
     REQUESTED,
@@ -16,7 +16,7 @@ public enum RideStatus {
     CANCELLED;
 
     /**
-     * Returns {@code true} for all non-terminal statuses so {@link RideService}
+     * Returns true for all non-terminal statuses so RideService
      * can prevent a passenger from holding multiple concurrent active rides.
      */
     public boolean isActive() {

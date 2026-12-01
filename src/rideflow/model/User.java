@@ -1,6 +1,8 @@
 package rideflow.model;
 
-/** Common account details inherited by passengers and drivers. */
+/**
+ * Common account details inherited by passengers and drivers.
+ */
 public abstract class User {
     private final String id;
     private String name;

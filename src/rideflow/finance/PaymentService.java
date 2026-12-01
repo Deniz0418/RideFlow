@@ -10,40 +10,33 @@ import rideflow.booking.RideStatus;
 import rideflow.model.Driver;
 
 /**
- * MEMBER 4 — charges completed rides, keeps the financial records and owns the
+ * Charges completed rides, keeps the financial records and owns the
  * revenue / driver-earnings totals.
  *
- * <h2>What this service guarantees</h2>
- * <ul>
- *   <li><b>Completed rides only.</b> {@link #processPayment} refuses a ride that
- *       Booking has not marked {@link RideStatus#COMPLETED}; finance never
- *       changes ride status or driver availability.</li>
- *   <li><b>One financial outcome per ride.</b> Results are keyed by ride ID. A
- *       second call for the same ride returns the recorded outcome and charges
- *       nothing, so engine retries and duplicate menu actions cannot double
- *       charge a passenger or double credit a driver.</li>
- *   <li><b>Truthful revenue.</b> Only a successful charge moves money. A declined
- *       charge is recorded as a failed {@link Transaction} with zero revenue and
- *       zero earnings.</li>
- *   <li><b>Earnings credited once.</b> On success the fare is split into platform
- *       commission and driver pay, and {@link Driver#addEarnings(double)} is
- *       called exactly once for that transaction.</li>
- *   <li><b>Exceptions mean "unknown".</b> If a payment method throws, the service
- *       records nothing and rethrows, so the simulation engine keeps the ride in
- *       its retry list and a later attempt can still settle it.</li>
- * </ul>
+ * The service enforces several payment rules:
+ * - Only completed rides can be charged. Finance does not change ride status
+ *   or driver availability.
+ * - Each ride has one successful financial outcome. Repeated calls return the
+ *   recorded result instead of charging the passenger twice.
+ * - Failed charges are recorded but never counted as revenue or earnings.
+ * - Successful fares are split between platform commission and driver earnings.
+ * - A failed payment can be retried, but a successful payment cannot be charged
+ *   again.
  *
- * <p>A failed trip payment can be retried deliberately with
- * {@link #retryPayment}. Completed workload and paid earnings stay separate
- * measures: the driver's completed-ride counter belongs to Member 1, the money
- * belongs to Finance.</p>
+ * Driver workload and financial earnings are tracked separately. Fleet state
+ * owns completed-ride counts, while this service owns payment records and money.
+
  */
 public final class PaymentService {
 
-    /** Share of each fare retained by the platform; the rest becomes driver pay. */
+    /**
+     * Share of each fare retained by the platform; the rest becomes driver pay.
+     */
     public static final double DEFAULT_COMMISSION_RATE = 0.20;
 
-    /** Cancellation fee bounds, applied after assignment and before pickup. */
+    /**
+     * Cancellation fee bounds, applied after assignment and before pickup.
+     */
     public static final double CANCELLATION_FEE_RATE = 0.25;
     public static final double MIN_CANCELLATION_FEE = 1.00;
     public static final double MAX_CANCELLATION_FEE = 2.00;
@@ -72,7 +65,7 @@ public final class PaymentService {
     /**
      * Charges the confirmed fare of a completed ride.
      *
-     * @param ride   ride that Booking has completed
+     * @param ride ride that Booking has completed
      * @param method payment method selected for the ride
      * @param minute simulated minute of the attempt
      * @return the recorded outcome (cached when this ride already has one)
@@ -116,8 +109,8 @@ public final class PaymentService {
     }
 
     /**
-     * Lower-level entry point used by {@link #processPayment} and by the module's
-     * self-test: charges a completed ride identified by its ID and driver.
+     * Lower-level entry point used by processPayment and module verification.
+     * Charges a completed ride identified by its ID and driver.
      *
      * @param rideId ride the fare belongs to; acts as the deduplication key
      * @param driver driver credited on success
@@ -151,7 +144,7 @@ public final class PaymentService {
     }
 
     /**
-     * Fee rule used by {@link #chargeCancellationFee}: a quarter of the quoted
+     * Fee rule used by chargeCancellationFee: a quarter of the quoted
      * fare, clamped to [1.00, 2.00] and rounded to cents.
      */
     public double cancellationFee(double quotedFare) {
@@ -162,13 +155,17 @@ public final class PaymentService {
         return PricingService.roundCurrency(fee);
     }
 
-    /** Lower-level cancellation entry point used by self-tests and the console. */
+    /**
+     * Lower-level cancellation entry point used by self-tests and the console.
+     */
     public PaymentResult settleCancellation(String rideId, String driverId, double fee,
             PaymentMethod method, int minute) {
         return settleCancellationInternal(rideId, driverId, fee, method, minute, false);
     }
 
-    /** Retries a previously declined/exceptional cancellation-fee attempt without double charging success. */
+    /**
+     * Retries a previously declined/exceptional cancellation-fee attempt without double charging success.
+     */
     public PaymentResult retryCancellationFee(Ride ride, PaymentMethod method, int minute) {
         Objects.requireNonNull(ride, "Ride");
         Objects.requireNonNull(method, "Payment method");
@@ -197,17 +194,23 @@ public final class PaymentService {
                 Transaction.Kind.CANCELLATION_FEE, null);
     }
 
-    /** Recorded fare outcome per ride ID, unmodifiable snapshot. */
+    /**
+     * Recorded fare outcome per ride ID, unmodifiable snapshot.
+     */
     public Map<String, PaymentResult> getResults() {
         Map<String, PaymentResult> snapshot = new LinkedHashMap<>();
         results.forEach((key, value) -> { if (!key.startsWith("cancel:")) snapshot.put(key, value); });
         return Map.copyOf(snapshot);
     }
 
-    /** All attempts in recording order, unmodifiable snapshot. */
+    /**
+     * All attempts in recording order, unmodifiable snapshot.
+     */
     public List<Transaction> getTransactions() { return List.copyOf(transactions); }
 
-    /** Attempts belonging to one ride, in recording order. */
+    /**
+     * Attempts belonging to one ride, in recording order.
+     */
     public List<Transaction> getTransactions(String rideId) {
         Objects.requireNonNull(rideId, "Ride ID");
         List<Transaction> matches = new ArrayList<>();
@@ -221,20 +224,28 @@ public final class PaymentService {
         return result != null && result.success();
     }
 
-    /** Sum of successful charges, including cancellation fees. */
+    /**
+     * Sum of successful charges, including cancellation fees.
+     */
     public double getGrossCharged() { return PricingService.roundCurrency(grossCharged); }
 
-    /** Platform commission plus cancellation fees (never driver pay). */
+    /**
+     * Platform commission plus cancellation fees (never driver pay).
+     */
     public double getPlatformRevenue() { return PricingService.roundCurrency(platformRevenue); }
 
-    /** Total credited to drivers through {@link Driver#addEarnings(double)}. */
+    /**
+     * Total credited to drivers through Driver.addEarnings(double).
+     */
     public double getDriverEarningsTotal() { return PricingService.roundCurrency(driverEarningsTotal); }
 
     public int getSuccessfulPayments() { return successfulPayments; }
 
     public int getFailedAttempts() { return failedPayments; }
 
-    /** Successful charges per payment-method label, for reports and comparisons. */
+    /**
+     * Successful charges per payment-method label, for reports and comparisons.
+     */
     public Map<String, Integer> getMethodUsage() { return Map.copyOf(methodUsage); }
 
     // ------------------------------------------------------------------ internals

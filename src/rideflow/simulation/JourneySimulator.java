@@ -3,7 +3,9 @@ package rideflow.simulation;
 import java.util.Objects;
 import rideflow.model.Location;
 
-/** Calculates deterministic travel durations; driver positions change only at journey events. */
+/**
+ * Calculates deterministic travel durations; driver positions change only at journey events.
+ */
 public final class JourneySimulator {
     private final double speedKmPerHour;
 
@@ -18,7 +20,9 @@ public final class JourneySimulator {
 
     public double getSpeedKmPerHour() { return speedKmPerHour; }
 
-    /** Returns the whole simulated minutes needed to travel between two points. */
+    /**
+     * Returns the whole simulated minutes needed to travel between two points.
+     */
     public int travelMinutes(Location from, Location to) {
         Objects.requireNonNull(from, "Origin");
         Objects.requireNonNull(to, "Destination");

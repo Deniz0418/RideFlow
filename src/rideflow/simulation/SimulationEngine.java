@@ -75,7 +75,9 @@ public final class SimulationEngine {
         return ride;
     }
 
-    /** Advances the clock to scheduled pickup/completion events, with no intermediate driver movement. */
+    /**
+     * Advances the clock to scheduled pickup/completion events, with no intermediate driver movement.
+     */
     public void advanceMinutes(int minutes) {
         if (minutes < 0 || minutes > Integer.MAX_VALUE - clock.now()) {
             throw new IllegalArgumentException("Invalid number of minutes");
@@ -94,7 +96,9 @@ public final class SimulationEngine {
         settleCurrentMinute();
     }
 
-    /** Cancels before pickup, releases any reservation, and charges the configured pre-pickup fee. */
+    /**
+     * Cancels before pickup, releases any reservation, and charges the configured pre-pickup fee.
+     */
     public Ride cancelRide(String rideId) {
         Ride ride = rides.getRide(rideId);
         boolean cancellationFeeDue = ride.getAssignedAt() >= 0 && ride.getPickupAt() < 0;
@@ -119,16 +123,22 @@ public final class SimulationEngine {
         return ride;
     }
 
-    /** Sets a driver's online state and immediately retries the waiting queue. */
+    /**
+     * Sets a driver's online state and immediately retries the waiting queue.
+     */
     public void setDriverOnline(String driverId, boolean online) {
         fleet.setDriverOnline(driverId, online, clock.now());
         settleCurrentMinute();
     }
 
-    /** Call after registering or relocating a driver through FleetManager. */
+    /**
+     * Call after registering or relocating a driver through FleetManager.
+     */
     public void refreshDispatch() { settleCurrentMinute(); }
 
-    /** Explicit retry action used by the console after a wallet top-up or payment-service recovery. */
+    /**
+     * Explicit retry action used by the console after a wallet top-up or payment-service recovery.
+     */
     public void retryPendingPayments() {
         for (Ride ride : List.copyOf(pendingPayments.values())) {
             String id = ride.getId();
@@ -170,7 +180,9 @@ public final class SimulationEngine {
         }
     }
 
-    /** Runs all events due at the current minute and drains any newly available dispatch work. */
+    /**
+     * Runs all events due at the current minute and drains any newly available dispatch work.
+     */
     private void settleCurrentMinute() {
         while (true) {
             boolean progressed = false;
@@ -238,7 +250,9 @@ public final class SimulationEngine {
         pendingPayments.putIfAbsent(ride.getId(), ride);
     }
 
-    /** First attempt is automatic; a declined/exceptional result remains for an explicit retry. */
+    /**
+     * First attempt is automatic; a declined/exceptional result remains for an explicit retry.
+     */
     private void processInitialFarePayments() {
         for (Ride ride : List.copyOf(pendingPayments.values())) {
             String id = ride.getId();

@@ -5,12 +5,12 @@ import java.util.Objects;
 import rideflow.model.Driver;
 
 /**
- * MEMBER 2 — ride booking entity owning lifecycle state and event timestamps.
+ * Ride booking entity owning lifecycle state and event timestamps.
  *
- * <p>Enforces legal state transitions and monotonic simulated timestamps
- * ({@code requestedAt}, {@code assignedAt}, {@code pickupAt},
- * {@code completedAt}, {@code cancelledAt}), using {@code -1} for events that
- * have not occurred.</p>
+ * Enforces legal state transitions and monotonic simulated timestamps
+ * (requestedAt, assignedAt, pickupAt,
+ * completedAt, cancelledAt), using -1 for events that
+ * have not occurred.
  */
 public final class Ride {
     private final String id;
@@ -51,7 +51,9 @@ public final class Ride {
     public int getCompletedAt() { return completedAt; }
     public int getCancelledAt() { return cancelledAt; }
 
-    /** Transitions REQUESTED or QUEUED -> QUEUED, rejecting backwards timestamps. */
+    /**
+     * Transitions REQUESTED or QUEUED -> QUEUED, rejecting backwards timestamps.
+     */
     void queue(int minute) {
         requireNonBackwards(minute, requestedAt, "queue");
         if (status != RideStatus.REQUESTED && status != RideStatus.QUEUED) {
@@ -60,7 +62,9 @@ public final class Ride {
         this.status = RideStatus.QUEUED;
     }
 
-    /** Transitions REQUESTED or QUEUED -> ASSIGNED and records driver, fare, and minute. */
+    /**
+     * Transitions REQUESTED or QUEUED -> ASSIGNED and records driver, fare, and minute.
+     */
     public void assign(Driver driver, double fare, int minute) {
         Objects.requireNonNull(driver, "Driver must not be null");
         if (!Double.isFinite(fare) || fare < 0) {
@@ -76,7 +80,9 @@ public final class Ride {
         this.status = RideStatus.ASSIGNED;
     }
 
-    /** Transitions ASSIGNED -> EN_ROUTE once SimulationEngine begins pickup travel. */
+    /**
+     * Transitions ASSIGNED -> EN_ROUTE once SimulationEngine begins pickup travel.
+     */
     void markEnRoute(int minute) {
         requireNonBackwards(minute, assignedAt, "markEnRoute");
         if (status != RideStatus.ASSIGNED) {
@@ -85,7 +91,9 @@ public final class Ride {
         this.status = RideStatus.EN_ROUTE;
     }
 
-    /** Transitions EN_ROUTE -> IN_PROGRESS and records the passenger pickup minute. */
+    /**
+     * Transitions EN_ROUTE -> IN_PROGRESS and records the passenger pickup minute.
+     */
     public void startTrip(int minute) {
         requireNonBackwards(minute, assignedAt, "startTrip");
         if (status != RideStatus.EN_ROUTE) {
@@ -95,7 +103,9 @@ public final class Ride {
         this.status = RideStatus.IN_PROGRESS;
     }
 
-    /** Transitions IN_PROGRESS -> COMPLETED and records the completion minute. */
+    /**
+     * Transitions IN_PROGRESS -> COMPLETED and records the completion minute.
+     */
     public void complete(int minute) {
         requireNonBackwards(minute, pickupAt, "complete");
         if (status != RideStatus.IN_PROGRESS) {
@@ -107,7 +117,7 @@ public final class Ride {
 
     /**
      * Cancels the ride if and only if pickup has not occurred yet
-     * ({@code REQUESTED}, {@code QUEUED}, {@code ASSIGNED}, or {@code EN_ROUTE}).
+     * (REQUESTED, QUEUED, ASSIGNED, or EN_ROUTE).
      */
     public void cancel(int minute) {
         int baseline = Math.max(requestedAt, assignedAt);

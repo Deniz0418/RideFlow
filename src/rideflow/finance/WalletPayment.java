@@ -4,13 +4,13 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * MEMBER 4 — simulated digital wallet payment.
+ * Simulated digital wallet payment.
  *
- * <p>The wallet holds a prepaid balance. A charge larger than the balance is a
+ * The wallet holds a prepaid balance. A charge larger than the balance is a
  * failed attempt ("insufficient funds") and leaves the balance untouched. A
  * successful charge deducts exactly the charged amount, so repeated rides
  * deplete one shared wallet — the natural way to demonstrate failure and
- * recovery (top up, retry) in the console demo.</p>
+ * recovery (top up, retry) in the console demo.
  */
 public final class WalletPayment implements PaymentMethod {
 

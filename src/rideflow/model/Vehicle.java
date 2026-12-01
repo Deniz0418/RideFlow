@@ -2,7 +2,9 @@ package rideflow.model;
 
 import java.util.Locale;
 
-/** Vehicle identity is immutable. Subclasses provide capacity and category. */
+/**
+ * Vehicle identity is immutable. Subclasses provide capacity and category.
+ */
 public abstract class Vehicle {
     private final String plate;
 

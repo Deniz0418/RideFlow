@@ -4,12 +4,12 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * MEMBER 4 — simulated cash payment.
+ * Simulated cash payment.
  *
- * <p>Cash cannot be declined by a bank, so it always succeeds once the driver
+ * Cash cannot be declined by a bank, so it always succeeds once the driver
  * hands over the change. The only failure mode is caller error, which is
- * reported as an {@link IllegalArgumentException} rather than as a failed
- * transaction.</p>
+ * reported as an IllegalArgumentException rather than as a failed
+ * transaction.
  */
 public final class CashPayment implements PaymentMethod {
 

@@ -2,7 +2,9 @@ package rideflow.model;
 
 import java.util.Objects;
 
-/** FleetManager is the normal entry point for changing driver state. */
+/**
+ * FleetManager is the normal entry point for changing driver state.
+ */
 public final class Driver extends User {
     private final Vehicle vehicle;
     private Location location;
@@ -38,7 +40,9 @@ public final class Driver extends User {
         lastStateMinute = minute;
     }
 
-    /** False means already busy or offline; no existing assignment is overwritten. */
+    /**
+     * False means already busy or offline; no existing assignment is overwritten.
+     */
     public boolean assign(String rideId, int minute) {
         rideId = User.requireText(rideId, "Ride ID");
         checkMinute(minute);
@@ -50,7 +54,9 @@ public final class Driver extends User {
         return true;
     }
 
-    /** The ride ID prevents a stale cancellation from freeing another ride's driver. */
+    /**
+     * The ride ID prevents a stale cancellation from freeing another ride's driver.
+     */
     public boolean release(String rideId, int minute, boolean completed) {
         Objects.requireNonNull(rideId, "Ride ID");
         checkMinute(minute);
@@ -75,13 +81,17 @@ public final class Driver extends User {
         this.location = Objects.requireNonNull(location, "Location");
     }
 
-    /** Includes pickup travel and passenger travel, including cancelled assignments. */
+    /**
+     * Includes pickup travel and passenger travel, including cancelled assignments.
+     */
     public int getBusyMinutes(int now) {
         checkMinute(now);
         return busyMinutes + (status == DriverStatus.ASSIGNED ? now - assignedAt : 0);
     }
 
-    /** Member 4 calls this only after recording a successful, nonduplicate payment. */
+    /**
+     * PaymentService calls this after recording a successful, nonduplicate payment.
+     */
     public void addEarnings(double amount) {
         if (!Double.isFinite(amount) || amount < 0 || !Double.isFinite(earnings + amount))
             throw new IllegalArgumentException("Earnings must be finite and nonnegative");

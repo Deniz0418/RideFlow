@@ -10,14 +10,14 @@ import rideflow.model.Passenger;
 import rideflow.model.VehicleCategory;
 
 /**
- * MEMBER 2 — scripted, non-interactive demonstration runner for {@link ConsoleMenu}
- * and {@link AppContext}.
+ * Scripted, non-interactive demonstration runner for ConsoleMenu
+ * and AppContext.
  *
- * <p>Feeds deterministic scripted commands into {@link ConsoleMenu} through a
- * {@link Scanner} backed by a {@link StringReader}. This allows repeatable
+ * Feeds deterministic scripted commands into ConsoleMenu through a
+ * Scanner backed by a StringReader. This allows repeatable
  * demonstrations of input validation, strategy switching, passenger/driver
  * registration, booking submission, time progression, cancellation, and
- * operational reporting without manual typing.</p>
+ * operational reporting without manual typing.
  */
 public final class DemoScriptRunner {
 
@@ -38,7 +38,7 @@ public final class DemoScriptRunner {
     }
 
     /**
-     * Verifies that {@link AppContext#withDemoData()} wires unique shared
+     * Verifies that AppContext.withDemoData() wires unique shared
      * service instances and brings all demo drivers online.
      */
     private static void runAppContextWiringSmokeCheck() {
@@ -64,7 +64,7 @@ public final class DemoScriptRunner {
     }
 
     /**
-     * Verifies that {@link ConsoleMenu} handles malformed input (letters,
+     * Verifies that ConsoleMenu handles malformed input (letters,
      * out-of-range menu numbers, blank strings, unknown ride IDs) without
      * crashing or terminating prematurely.
      */
@@ -92,7 +92,7 @@ public final class DemoScriptRunner {
     }
 
     /**
-     * Runs a complete scripted operational session through {@link ConsoleMenu}:
+     * Runs a complete scripted operational session through ConsoleMenu:
      * inspects baseline analytics, switches strategies, books a ride, advances
      * simulation time to completion, books and cancels a second ride, and
      * prints final analytics.

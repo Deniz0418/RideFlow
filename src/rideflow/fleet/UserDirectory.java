@@ -9,7 +9,9 @@ import rideflow.model.Driver;
 import rideflow.model.Passenger;
 import rideflow.model.User;
 
-/** One account directory; IDs are unique across both kinds of user. */
+/**
+ * One account directory; IDs are unique across both kinds of user.
+ */
 public final class UserDirectory {
     private final Map<String, User> users = new LinkedHashMap<>();
 

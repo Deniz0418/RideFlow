@@ -4,21 +4,21 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * MEMBER 4 — simulated credit/debit card payment.
+ * Simulated credit/debit card payment.
  *
- * <p>A card carries a spending limit. A charge above the remaining limit is
- * <em>declined</em>: the method returns a failed {@link PaymentResult} and
+ * A card carries a spending limit. A charge above the remaining limit is
+ * declined: the method returns a failed PaymentResult and
  * nothing is deducted, which is exactly the "payment failure" scenario in the
- * proposal (the failed attempt is recorded but never counted as revenue).</p>
+ * proposal (the failed attempt is recorded but never counted as revenue).
  *
- * <p>Card numbers are validated with the Luhn checksum so the demo cannot be
- * driven with nonsense input. {@code 4242424242424242} is a valid test number.
+ * Card numbers are validated with the Luhn checksum so the demo cannot be
+ * driven with nonsense input. 4242424242424242 is a valid test number.
  * Only the last four digits are ever stored for display, mirroring how a real
- * terminal prints a receipt.</p>
+ * terminal prints a receipt.
  *
- * <p>Card details persist across charges on purpose: two rides paid by the same
+ * Card details persist across charges on purpose: two rides paid by the same
  * card share one remaining limit, so the second charge can fail after the first
- * succeeded.</p>
+ * succeeded.
  */
 public final class CardPayment implements PaymentMethod {
 
@@ -36,7 +36,9 @@ public final class CardPayment implements PaymentMethod {
         this.availableCredit = PricingService.roundCurrency(creditLimit);
     }
 
-    /** Default demo card with a 50.00 limit. */
+    /**
+     * Default demo card with a 50.00 limit.
+     */
     public static CardPayment demoCard() { return new CardPayment("4242424242424242", 50.00); }
 
     public String getLast4() { return last4; }
@@ -47,7 +49,9 @@ public final class CardPayment implements PaymentMethod {
 
     public int getSuccessfulCharges() { return successfulCharges; }
 
-    /** Simulates the card holder paying part of the outstanding balance. */
+    /**
+     * Simulates the card holder paying part of the outstanding balance.
+     */
     public void repay(double amount) {
         if (!Double.isFinite(amount) || amount < 0)
             throw new IllegalArgumentException("Repayment must be finite and nonnegative");
@@ -81,7 +85,9 @@ public final class CardPayment implements PaymentMethod {
         return "Card";
     }
 
-    /** Returns the digits, rejecting anything that is not a Luhn-valid 16-digit number. */
+    /**
+     * Returns the digits, rejecting anything that is not a Luhn-valid 16-digit number.
+     */
     private static String requireValidNumber(String cardNumber) {
         Objects.requireNonNull(cardNumber, "Card number");
         String digits = cardNumber.replaceAll("[ -]", "");
@@ -92,7 +98,9 @@ public final class CardPayment implements PaymentMethod {
         return digits;
     }
 
-    /** Standard Luhn (mod 10) checksum; public so self-tests can check the rule. */
+    /**
+     * Standard Luhn (mod 10) checksum; public so self-tests can check the rule.
+     */
     public static boolean luhnValid(String digits) {
         if (digits == null || !digits.matches("\\d{16}")) return false;
         int sum = 0;

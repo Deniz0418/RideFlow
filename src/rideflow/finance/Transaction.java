@@ -1,31 +1,32 @@
 package rideflow.finance;
 
 /**
- * MEMBER 4 — one immutable financial record (a successful or failed attempt).
+ * One immutable financial record (a successful or failed attempt).
  *
- * <p>A transaction is the audit trail of the finance package. It always exists,
+ * A transaction is the audit trail of the finance package. It always exists,
  * even for a failed charge, but only a successful transaction contributes to
  * revenue and earnings. That split is what prevents "failed payment counted as
- * income" bugs.</p>
+ * income" bugs.
  *
- * <p>The record also stores the split applied to a successful charge:</p>
- * <ul>
- *   <li>{@code platformFee} — the platform commission retained from the fare</li>
- *   <li>{@code driverEarnings} — the remainder credited to the driver</li>
- * </ul>
- * <p>For a cancellation fee the whole amount is platform revenue and
- * {@code driverEarnings} is zero. For any failed attempt both are zero.</p>
+ * The record also stores the split applied to a successful charge:
  *
- * @param rideId          ride this record belongs to
- * @param driverId        driver paid by the ride, or {@code "-"} when unknown
- * @param amount          amount the charge attempted (always positive)
- * @param paymentMethod   label of the payment method used, for example "Cash"
- * @param kind            ride fare or cancellation fee
- * @param success         whether the charge succeeded
- * @param message         outcome message from the payment method
- * @param minute          simulated minute of the attempt
- * @param platformFee     commission credited to the platform (0 on failure)
- * @param driverEarnings  earnings credited to the driver (0 on failure)
+ * - platformFee — the platform commission retained from the fare
+ *
+ * - driverEarnings — the remainder credited to the driver
+ *
+ * For a cancellation fee the whole amount is platform revenue and
+ * driverEarnings is zero. For any failed attempt both are zero.
+ *
+ * @param rideId ride this record belongs to
+ * @param driverId driver paid by the ride, or "-" when unknown
+ * @param amount amount the charge attempted (always positive)
+ * @param paymentMethod label of the payment method used, for example "Cash"
+ * @param kind ride fare or cancellation fee
+ * @param success whether the charge succeeded
+ * @param message outcome message from the payment method
+ * @param minute simulated minute of the attempt
+ * @param platformFee commission credited to the platform (0 on failure)
+ * @param driverEarnings earnings credited to the driver (0 on failure)
  */
 public record Transaction(
         String rideId,
@@ -39,7 +40,9 @@ public record Transaction(
         double platformFee,
         double driverEarnings) {
 
-    /** Why money was moved. */
+    /**
+     * Why money was moved.
+     */
     public enum Kind { RIDE_FARE, CANCELLATION_FEE }
 
     public Transaction {
@@ -58,10 +61,14 @@ public record Transaction(
             throw new IllegalArgumentException("A failed transaction cannot move money");
     }
 
-    /** Net effect on the platform's own revenue, which excludes driver pay. */
+    /**
+     * Net effect on the platform's own revenue, which excludes driver pay.
+     */
     public double netPlatformRevenue() { return success ? platformFee : 0.0; }
 
-    /** Net effect on driver earnings, which excludes platform commission. */
+    /**
+     * Net effect on driver earnings, which excludes platform commission.
+     */
     public double netDriverEarnings() { return success ? driverEarnings : 0.0; }
 
     private static String requireText(String value, String name) {
